@@ -1,0 +1,9 @@
+# Aufnahmen, gerenderte Dateien und Build bleiben lokal
+*.wav
+*.f32
+build/
+model/
+report*/
+__pycache__/
+*.tmp
+qc/*.json

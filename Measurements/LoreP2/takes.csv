@@ -1,0 +1,30 @@
+take,source,feedback,regen,x,tone,time,mix,purpose
+01,cable,0,0,50,50,50,100,Patchkabel
+02,pedal,0,0,50,50,50,0,Trockener Weg
+03,pedal,0,0,50,50,50,100,Grundstellung
+04,pedal,25,0,50,50,50,100,Feedback 25
+05,pedal,50,0,50,50,50,100,Feedback 50
+06,pedal,75,0,50,50,50,100,Feedback 75
+07,pedal,100,0,50,50,50,100,Feedback 100
+08,pedal,0,25,50,50,50,100,Regen 25
+09,pedal,0,50,50,50,50,100,Regen 50
+10,pedal,0,75,50,50,50,100,Regen 75
+11,pedal,0,100,50,50,50,100,Regen 100
+12,pedal,0,0,0,50,50,100,X 0
+13,pedal,0,0,25,50,50,100,X 25
+14,pedal,0,0,75,50,50,100,X 75
+15,pedal,0,0,100,50,50,100,X 100
+16,pedal,0,50,0,50,50,100,Regen 50 bei X 0
+17,pedal,0,100,0,50,50,100,Regen 100 bei X 0
+18,pedal,0,50,100,50,50,100,Regen 50 bei X 100
+19,pedal,0,100,100,50,50,100,Regen 100 bei X 100
+20,pedal,0,0,50,0,50,100,Tone 0
+21,pedal,0,0,50,25,50,100,Tone 25
+22,pedal,0,0,50,75,50,100,Tone 75
+23,pedal,0,0,50,100,50,100,Tone 100
+24,pedal,50,0,0,50,0,100,Time Minimum
+25,pedal,50,0,0,50,100,100,Time Maximum
+26,pedal,50,50,50,50,50,100,Alles auf 12 Uhr
+27,pedal,0,0,50,50,50,100,Grundstellung wiederholt
+28,pedal,100,100,100,50,50,100,Maximum
+29,pedal,0,100,0,50,100,100,Weg von Regen
