@@ -37,6 +37,11 @@ public:
         heads[0].window = heads[1].window = targetSamples;
     }
 
+    // Uses the other stage's buffer memory. Only for stages that never run at
+    // the same time, with a reset() of both in between (see
+    // CircularBuffer::shareStorageOf). Call after prepare() on both.
+    void shareBufferOf(DelayStage& other) { buffer.shareStorageOf(other.buffer); }
+
     void setMode(Mode m) noexcept { mode = m; }
     void setTimeSamples(float samples) noexcept { targetSamples = std::max(samples, 16.0f); }
     void setReverseAmount(float amount) noexcept { reverseAmount = std::clamp(amount, 0.0f, 1.0f); }
@@ -64,6 +69,8 @@ public:
             }
         }
     }
+
+    dsp::CircularBuffer& getBuffer() noexcept { return buffer; }
 
 private:
     struct Head

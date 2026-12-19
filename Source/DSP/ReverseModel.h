@@ -29,6 +29,7 @@ class ReverseChannel
 {
 public:
     static constexpr float maxTimeSeconds = 2.0f;
+    static constexpr float maxReverbSize  = 2.2f; // largest size any program sets (program 4)
 
     // Loop gain at 100% Feedback / Regen (see GranularModel).
     static constexpr float maxFeedbackGain = 0.8f;
@@ -50,8 +51,10 @@ public:
         delayB.prepare(sampleRate, maxTimeSeconds);
         windowA.prepare(sampleRate, maxTimeSeconds);
         windowB.prepare(sampleRate, maxTimeSeconds);
-        reverbA.prepare(sampleRate, 2.5f, 0x51u + 0x1000u * static_cast<uint32_t>(variant), variant);
-        reverbB.prepare(sampleRate, 2.5f, 0xA7u + 0x1000u * static_cast<uint32_t>(variant), variant);
+        windowA.shareBufferOf(delayA); // windowA: program 4 only, delayA: all others
+        windowB.shareBufferOf(delayB); // windowB: program 1 only, delayB: program 5 only
+        reverbA.prepare(sampleRate, maxReverbSize, 0x51u + 0x1000u * static_cast<uint32_t>(variant), variant);
+        reverbB.prepare(sampleRate, maxReverbSize, 0xA7u + 0x1000u * static_cast<uint32_t>(variant), variant);
         const float shifterPhase = variant == 0 ? 0.0f : 0.37f;
         shiftA.setStartPhase(shifterPhase);
         shiftB.setStartPhase(shifterPhase);

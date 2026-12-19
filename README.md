@@ -159,6 +159,40 @@ the shared footswitch can be driven by MIDI CC:
 - In the standalone app, enable your controller under
   *Options → Audio/MIDI Settings*. In a DAW, route a MIDI track to Elderglass.
 
+## Memory
+
+At 48 kHz the DSP buffers take about 1.78 M floats (7.1 MB) per plugin instance:
+561 k for the granular pedal, 1.22 M for the reverse pedal. All sizes scale with
+the host sample rate (twice as much at 96 kHz).
+
+It used to be 3.13 M floats (12.5 MB). These changes, found while porting the
+granular pedal to an FPGA, removed 43 % without changing the sound: each buffer is
+only as large as the code can actually read, or is shared by stages that never run
+at the same time. A program change resets the model (`PedalCore::updateFades` calls
+`model->reset()`), so a shared buffer never carries audio from one program into
+another.
+
+| # | Where | Change | Saved at 48 kHz |
+|---|---|---|---|
+| 1 | `FreezeStage.h` | the history is as long as the loop (2 s) plus 8 samples instead of 4 s: grains never read further back | 384 k floats, 1.54 MB (both pedals) |
+| 2 | `ReverseModel.h` | `windowA` (program 4 only) uses the memory of `delayA` (programs 1, 2, 3, 5) | 384 k floats, 1.54 MB (both channels) |
+| 3 | `ReverseModel.h` | `windowB` (program 1 only) uses the memory of `delayB` (program 5 only) | 384 k floats, 1.54 MB (both channels) |
+| 4 | `GranularModel.h` | `grainA` (program 4 only) uses the memory of `delayA` (programs 1, 2, 3, 5) | 173 k floats, 0.69 MB |
+| 5 | `ReverseModel.h`, `FdnReverb.h` | `reverbA` / `reverbB` are prepared for size 2.2 instead of 2.5, the largest any program sets (program 4). The delay lines now leave room for the full modulation swing (2x `modDepthMs`); before, only the spare size hid that this was missing | 28 k floats, 0.11 MB |
+| | | **Total** | **1.35 M floats, 5.4 MB (43 %)** |
+
+Only the memory is shared (`CircularBuffer::shareStorageOf`); every stage keeps its
+own size, write position and smoothing. The output was compared before and after at
+44.1, 48 and 96 kHz and is bit-identical, across random program changes, freeze,
+Dive/Rise, bypass and stereo, and in reverse program 4 at maximum Time.
+
+Not done: `pitchA` / `pitchB` (program 5 only) could share with `shiftA` / `shiftB`
+(programs 2-4), but that would save only 16 k floats (0.06 MB).
+
+Not a memory saving, but CPU: the right `ReverseChannel` always runs, also at
+Stereo 0, so its tails are ready when stereo is switched on. That is deliberate
+and costs about half of the reverse pedal's CPU in mono use.
+
 ## License
 
 Elderglass is licensed under the GNU General Public License v3.0; see

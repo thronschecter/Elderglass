@@ -45,6 +45,11 @@ public:
         }
     }
 
+    // Uses another stage's buffer memory. Only for stages that never run at
+    // the same time, with a reset() of both in between (see
+    // CircularBuffer::shareStorageOf). Call after prepare() on both.
+    void shareBufferOf(dsp::CircularBuffer& other) { buffer.shareStorageOf(other); }
+
     void setMode(Mode m) noexcept { mode = m; }
     void setBufferSamples(float s) noexcept { bufferSamples = std::max(s, 64.0f); }
     void setGrainSamples(float s) noexcept { grainSamples = std::max(s, 32.0f); }

@@ -25,7 +25,8 @@ public:
 
         for (int i = 0; i < numLines; ++i)
         {
-            lines[i].allocate(static_cast<int>(lineMs[i] * 0.001f * sampleRate * maxSize + modDepthMs * 0.001f * sampleRate) + 16);
+            // The modulation swings between 0 and 2x modDepthMs (see process()).
+            lines[i].allocate(static_cast<int>(lineMs[i] * 0.001f * sampleRate * maxSize + 2.0f * modDepthMs * 0.001f * sampleRate) + 16);
             damping[i].reset();
             lfos[i].prepare(sampleRate);
             lfos[i].setRate(0.25f + 0.09f * static_cast<float>(i));

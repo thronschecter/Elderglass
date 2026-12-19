@@ -187,18 +187,38 @@ namespace dsp
     class CircularBuffer
     {
     public:
+        CircularBuffer() = default;
+        // Not copyable: `data` may point into another buffer's storage.
+        CircularBuffer(const CircularBuffer&) = delete;
+        CircularBuffer& operator=(const CircularBuffer&) = delete;
+
         void allocate(int numSamples)
         {
-            data.assign(static_cast<size_t>(std::max(numSamples, 8)), 0.0f);
+            length = std::max(numSamples, 8);
+            storage.assign(static_cast<size_t>(length), 0.0f);
+            data = storage.data();
             writeIndex = 0;
         }
 
-        int size() const noexcept { return static_cast<int>(data.size()); }
+        // Saves memory for two buffers that are never in use at the same time:
+        // this one gives up its storage and uses the owner's, keeping its own
+        // size and write position. Both must be cleared when switching from
+        // one to the other. Call after allocate() on both, and again whenever
+        // either is reallocated. If the owner is too small, nothing is shared.
+        void shareStorageOf(CircularBuffer& owner)
+        {
+            if (static_cast<int>(owner.storage.size()) < length)
+                return;
+            data = owner.storage.data();
+            std::vector<float>().swap(storage);
+        }
+
+        int size() const noexcept { return length; }
 
         void push(float x) noexcept
         {
             writeIndex = (writeIndex + 1) % size();
-            data[static_cast<size_t>(writeIndex)] = x;
+            data[writeIndex] = x;
         }
 
         // Integer read: 0 = the most recently written sample.
@@ -209,7 +229,7 @@ namespace dsp
             i %= n;
             if (i < 0)
                 i += n;
-            return data[static_cast<size_t>(i)];
+            return data[i];
         }
 
         // Fractional read, clamped to the valid history.
@@ -223,10 +243,12 @@ namespace dsp
             return hermite(at(i - 1), at(i), at(i + 1), at(i + 2), t);
         }
 
-        void clear() noexcept { std::fill(data.begin(), data.end(), 0.0f); }
+        void clear() noexcept { std::fill(data, data + length, 0.0f); }
 
     private:
-        std::vector<float> data;
+        std::vector<float> storage; // empty while sharing another buffer's
+        float* data = nullptr;
+        int length = 0;
         int writeIndex = 0;
     };
 

@@ -43,6 +43,7 @@ public:
         sampleRate = newSampleRate;
         delayA.prepare(sampleRate, maxTimeSeconds);
         grainA.prepare(sampleRate, maxTimeSeconds, maxGrainSeconds, 0x1234567u);
+        grainA.shareBufferOf(delayA.getBuffer()); // program 4 only, delayA in the others
         grainB.prepare(sampleRate, maxTimeSeconds, maxGrainSeconds, 0x89ABCDEu);
         pathA.prepare(sampleRate);
         pathB.prepare(sampleRate);

@@ -29,14 +29,16 @@
 class FreezeStage
 {
 public:
-    static constexpr float historySeconds = 4.0f;
-    static constexpr float loopSeconds    = 2.0f;
+    static constexpr float loopSeconds = 2.0f;
 
     void prepare(float newSampleRate, uint32_t seed)
     {
         sampleRate = newSampleRate;
-        historyL.allocate(static_cast<int>(sampleRate * historySeconds));
-        historyR.allocate(static_cast<int>(sampleRate * historySeconds));
+        // Grains never read further back than the loop; the extra samples are
+        // for the interpolation (and the margin startLoop() keeps).
+        const int historySamples = static_cast<int>(sampleRate * loopSeconds) + 8;
+        historyL.allocate(historySamples);
+        historyR.allocate(historySamples);
         attackStep      = 1.0f / (0.080f * sampleRate);
         liveReturnStep  = 1.0f / (0.150f * sampleRate);
         padReleaseCoeff = std::exp(-1.0f / (padReleaseSeconds * sampleRate));

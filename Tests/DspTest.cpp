@@ -474,8 +474,38 @@ namespace
     }
 }
 
+// A reverb at its maximum size must sound the same as one with room to spare:
+// the modulated reads have to fit into the delay lines.
+static void testReverbFullSize()
+{
+    for (const float sampleRate : { 44100.0f, 48000.0f, 96000.0f })
+    {
+        FdnReverb tight, roomy;
+        const float size = ReverseChannel::maxReverbSize;
+        // Set before prepare(), so neither glides from another size.
+        tight.setSize(size);
+        roomy.setSize(size);
+        tight.prepare(sampleRate, size, 0x51u);
+        roomy.prepare(sampleRate, 2.0f * size, 0x51u);
+        tight.setDecaySeconds(4.0f);
+        roomy.setDecaySeconds(4.0f);
+
+        float maxDiff = 0.0f;
+        dsp::Random rng(7u);
+        for (int n = 0; n < static_cast<int>(8.0f * sampleRate); ++n)
+        {
+            const float x = n < static_cast<int>(sampleRate) ? rng.nextFloat() - 0.5f : 0.0f;
+            maxDiff = std::max(maxDiff, std::abs(tight.process(x) - roomy.process(x)));
+        }
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "reverb at full size has room for its modulation (%.0f Hz, max diff %g)", sampleRate, maxDiff);
+        check(maxDiff == 0.0f, msg);
+    }
+}
+
 int main()
 {
+    testReverbFullSize();
     testResamplerTransparent();
     testResamplerWarpBounded();
     testDryPathAligned();
