@@ -128,6 +128,9 @@ select {
 }
 select option { background: var(--bg-2); }
 .program { width: 100%; font-size: 13.5px; }
+.program-wrap { display: flex; gap: 6px; }
+.program-wrap .program { min-width: 0; }
+.program-model { white-space: nowrap; }
 
 /* ---------- knobs ---------- */
 .knobs {

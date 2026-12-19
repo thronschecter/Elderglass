@@ -66,12 +66,16 @@ public:
         highpass.setParams(highpassHz, 0.707f);
     }
 
+    // Above 1 the path saturates earlier, at 1 / drive. Small signals keep
+    // their gain.
+    void setDrive(float d) noexcept { drive = d; }
+
     // Feed the stage output in; returns the signal to add at DSP A's input
     // on the next tick.
     float process(float x, float gain) noexcept
     {
         const float filtered = highpass.highpass(lowpass.lowpass(dc.process(x)));
-        state = dsp::softClip(gain * filtered);
+        state = dsp::softClip(drive * gain * filtered) / drive;
         return state;
     }
 
@@ -81,4 +85,5 @@ private:
     dsp::DcBlocker dc;
     dsp::Svf lowpass, highpass;
     float state = 0.0f;
+    float drive = 1.0f;
 };

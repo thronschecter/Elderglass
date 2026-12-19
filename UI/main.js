@@ -341,15 +341,21 @@ function buildPedal(def) {
     const divisionSelect = panel.querySelector(".division");
     const divisionState = bindSelect(divisionSelect, p("division"), () => knobs.time?.refresh());
     let synced = false;
-    const timeText = (v) =>
-        synced ? `♩ ${divisionState.properties.choices?.[divisionState.getChoiceIndex()] ?? ""}` : formatValue("time", v);
+    let program = 0;
+    let oldModel = false; // reverse program II as it was before it was measured
+    // Reverse program II has its own Time range, see octaveUpTimeMs() in ReverseModel.h.
+    const timeMs = () => {
+        const state = getSliderState(p("time"));
+        return def.prefix === "rev_" && program === 1 && !oldModel ? 33 + 462 * state.getNormalisedValue() : state.getScaledValue();
+    };
+    const timeText = () =>
+        synced ? `♩ ${divisionState.properties.choices?.[divisionState.getChoiceIndex()] ?? ""}` : formatValue("time", timeMs());
     bindToggle(panel.querySelector('[data-toggle="sync"]'), p("sync"), (on) => {
         synced = on;
         divisionSelect.disabled = !on;
         knobs.time?.refresh();
     });
 
-    let program = 0;
     const xText = (v) => {
         // Matches the interval orders in ReverseModel.h (program V).
         if (def.prefix !== "rev_" || program !== 4) return formatValue("x", v);
@@ -362,7 +368,7 @@ function buildPedal(def) {
         const suffix = el.dataset.suffix;
         el.dataset.midi = p(suffix);
         knobs[suffix] = createKnob(el, p(suffix), {
-            format: suffix === "time" ? (v) => timeText(v) : suffix === "x" ? xText : undefined,
+            format: suffix === "time" ? timeText : suffix === "x" ? xText : undefined,
         });
         attachTooltip(el, () => {
             const tip = def.tips[suffix];
@@ -373,15 +379,30 @@ function buildPedal(def) {
 
     // Program select + per-program hint and knob naming.
     const hint = panel.querySelector(".pedal__hint");
+    const modelButton = panel.querySelector(".program-model");
     const updateProgramLabels = () => {
+        modelButton.hidden = def.prefix !== "rev_" || program !== 1;
         hint.textContent = def.hints[program] ?? "";
         knobs.time.setLabel(program === 3 ? "Stretch" : "Time");
         knobs.x.refresh();
+        knobs.time.refresh();
     };
     bindSelect(panel.querySelector(".program"), p("program"), (i) => {
         program = i;
         updateProgramLabels();
     });
+    if (def.prefix === "rev_") {
+        bindToggle(modelButton, p("oldOctaveUp"), (old) => {
+            oldModel = old;
+            modelButton.textContent = old ? "Old model" : "New model";
+            knobs.time.refresh();
+        });
+        attachTooltip(modelButton, () => ({
+            title: "program II model",
+            text: "New: matched to measurements of the real pedal. Old: as before. "
+                + "The Time knob keeps its position, but covers 33-495 ms (new) or 40-2000 ms (old).",
+        }));
+    }
 
     bindToggle(panel.querySelector('[data-toggle="trails"]'), p("trails"));
 
@@ -417,14 +438,14 @@ function buildPedal(def) {
         onTap: (pressAgeMs) => tapNative(def.prefix, pressAgeMs),
         onHold: (held) => warpState.setValue(held),
     });
-    pedalControls[def.prefix] = { warpState, timeState: knobs.time.state, isSynced: () => synced };
+    pedalControls[def.prefix] = { warpState, timeState: knobs.time.state, timeMs, isSynced: () => synced };
 
     // Tap LED blinks at the Time knob's rate (steady while synced: the host
     // tempo isn't visible to the page).
     let blinkStart = performance.now();
     knobs.time.state.valueChangedEvent.addListener(() => (blinkStart = performance.now()));
     const blink = () => {
-        const periodMs = knobs.time.state.getScaledValue();
+        const periodMs = timeMs();
         const phase = ((performance.now() - blinkStart) % periodMs) / periodMs;
         // Lit while Dive/Rise is held, from this footswitch or the shared one.
         tapLed.classList.toggle("is-on", synced || warpState.getValue() || phase < 0.18);
@@ -455,7 +476,7 @@ Object.values(pedalControls).forEach((c) =>
     c.timeState.valueChangedEvent.addListener(() => (masterBlinkStart = performance.now())));
 const masterBlink = () => {
     const controls = Object.values(pedalControls);
-    const times = controls.map((c) => c.timeState.getScaledValue());
+    const times = controls.map((c) => c.timeMs());
     const shared = controls.every((c) => !c.isSynced()) && Math.abs(times[0] - times[1]) < 1.5;
     const phase = ((performance.now() - masterBlinkStart) % times[0]) / times[0];
     // Held here, or on both pedals at once (e.g. by MIDI).

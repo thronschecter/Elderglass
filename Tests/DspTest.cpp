@@ -197,6 +197,73 @@ namespace
         }
     }
 
+    // Reverse program 2: the windows play one after the other, each starts at
+    // the newest sample and runs backwards.
+    void testSplicedReverse()
+    {
+        constexpr int window = 4800, splice = 480;
+        DelayStage stage;
+        stage.setMode(DelayStage::Mode::Reverse);
+        stage.setSpliceSamples(static_cast<float>(splice));
+        stage.setTimeSamples(static_cast<float>(window));
+        stage.prepare(sr, 1.0f);
+
+        float maxErr = 0.0f, maxStep = 0.0f, last = 0.0f;
+        for (int n = 0; n < 10 * window; ++n)
+        {
+            // A ramp makes the output tell which input sample it is playing.
+            const float y = stage.process(static_cast<float>(n) / window);
+            const int age = n % window;
+            if (n >= 3 * window)
+            {
+                if (age >= splice)
+                    maxErr = std::max(maxErr, std::abs(y - static_cast<float>(n - 2 * age - 1) / window));
+                maxStep = std::max(maxStep, std::abs(y - last));
+            }
+            last = y;
+        }
+        char msg[128];
+        std::snprintf(msg, sizeof msg, "spliced reverse plays each window backwards from now (err %.4f, max step %.4f)", maxErr, maxStep);
+        check(maxErr < 2.0e-3f && maxStep < 0.02f, msg);
+    }
+
+    // The old model of reverse program 2 stays available: it must be its own
+    // sound, and switching back and forth must leave nothing behind.
+    void testOldOctaveUp()
+    {
+        const auto in = makeInput(4);
+        const auto run = [&](int program, bool detour) {
+            ReverseModel model;
+            model.prepare(sr);
+            ModelControls c;
+            if (detour)
+            {
+                model.setProgram(program == 1 ? ReverseChannel::oldOctaveUpProgram : 1);
+                model.reset();
+                model.setControls(c);
+                for (float x : in)
+                    model.tick({ x, x });
+            }
+            model.setProgram(program);
+            model.setControls(c);
+            model.reset();
+            double energy = 0.0;
+            for (float x : in)
+            {
+                const float y = model.tick({ x, x }).l;
+                energy += static_cast<double>(y) * y;
+            }
+            return energy;
+        };
+        const double now = run(1, false), old = run(ReverseChannel::oldOctaveUpProgram, false);
+        const double nowAgain = run(1, true), oldAgain = run(ReverseChannel::oldOctaveUpProgram, true);
+        char msg[160];
+        std::snprintf(msg, sizeof msg, "reverse P2 old/new model: energy %.1f / %.1f, after switching %.1f / %.1f", old, now, oldAgain, nowAgain);
+        // The reverb's modulation runs on through a reset, hence the tolerance.
+        check(now > 1.0 && old > 1.0 && std::abs(now - old) > 0.02 * old
+              && std::abs(nowAgain / now - 1.0) < 0.2 && std::abs(oldAgain / old - 1.0) < 0.2, msg);
+    }
+
     void testDiveRise()
     {
         const auto in = makeInput(4);
@@ -514,6 +581,8 @@ int main()
     testPrograms<ReverseModel>("reverse ");
     testStereo<GranularModel>("granular");
     testStereo<ReverseModel>("reverse ");
+    testSplicedReverse();
+    testOldOctaveUp();
     testDiveRise();
     testDucker();
     testFreezeSustains<GranularModel>("granular");

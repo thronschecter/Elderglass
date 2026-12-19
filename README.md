@@ -159,6 +159,14 @@ the shared footswitch can be driven by MIDI CC:
 - In the standalone app, enable your controller under
   *Options → Audio/MIDI Settings*. In a DAW, route a MIDI track to Elderglass.
 
+## Reverse program II: new and old model
+
+Program II is matched to measurements of the real pedal
+(`Measurements/LoreP2/PLAN.md`). The button next to the program list switches to
+the model from before and back (parameter "Program II Old Model", automatable).
+The Time knob covers 33-495 ms in the new model and 40-2000 ms in the old one. The
+old model is also quieter, by about 6 dB on changing notes.
+
 ## Memory
 
 At 48 kHz the DSP buffers take about 1.78 M floats (7.1 MB) per plugin instance:

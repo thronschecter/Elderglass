@@ -16,9 +16,11 @@
 //                                           Feedback = octave down, Regen = octave up
 //   5  Pitch delay     -> pitch delay       X = interval order (4th/5th/octave)
 //
-// Feedback is DSP A's loop. Regen is DSP B's loop; in programs 2 and 3 it
-// feeds the pitch-shifted reverb back into the reverb (shimmer), elsewhere
-// back into DSP A like on the granular pedal.
+// Feedback is DSP A's loop. Regen runs from DSP B back into DSP A, like on the
+// granular pedal. Only program 3 still feeds the pitch-shifted reverb back into
+// the reverb instead; the manual's block diagram says otherwise.
+// Program 2 was measured on the pedal (Measurements/LoreP2/PLAN.md, section 8):
+// Regen passes the reverse delay again, so the octave comes out forwards.
 // Tone: band-pass in programs 1 and 5 (output and loops), reverb low-pass in
 // 2-4, plus harmonic distortion in 3.
 //
@@ -34,6 +36,16 @@ public:
     // Loop gain at 100% Feedback / Regen (see GranularModel).
     static constexpr float maxFeedbackGain = 0.8f;
     static constexpr float maxRegenGain    = 0.8f;
+
+    // setProgram() index of program 2 as it was before it was matched to the
+    // pedal (Regen around the reverb only, Time in ms). For comparing the two.
+    static constexpr int oldOctaveUpProgram = 5;
+
+    // Program 2: length of one reversed segment for a Time knob position 0..1.
+    // Measured: 264 ms at noon, 495 ms fully right.
+    static constexpr float octaveUpMinMs = 33.0f;
+    static constexpr float octaveUpMaxMs = 495.0f;
+    static constexpr float octaveUpTimeMs(float knob) { return octaveUpMinMs + (octaveUpMaxMs - octaveUpMinMs) * knob; }
 
     // Variant 1 is the stereo twin: delays 2.5 % longer, reverbs with other
     // modulation phases and output taps, pitch shifters out of step.
@@ -92,19 +104,35 @@ public:
         pathB.reset();
         toneLowpass.reset();
         toneHighpass.reset();
+        octaveLoopA.reset();
+        octaveLoopB.reset();
+        octaveTone.reset();
     }
 
     void setProgram(int p)
     {
-        program = std::clamp(p, 0, 4);
+        program = std::clamp(p, 0, oldOctaveUpProgram);
         programTrim = std::pow(10.0f, programTrimDb[program] / 20.0f);
         delayA.setMode(program == 4 ? DelayStage::Mode::Forward : DelayStage::Mode::Reverse);
         delayA.setReverseAmount(1.0f);
+        delayA.setSpliceSamples(program == 1 ? spliceSeconds * sampleRate : 0.0f);
         delayB.setMode(DelayStage::Mode::Forward);
+        reverbB.setLowCut(program == 1 ? 49.0f : 0.0f);
+        pathA.setDrive(program == 1 ? 12.0f : 1.0f);
+        pathB.setDrive(program == 1 ? 12.0f : 1.0f);
+        if (program == 1)
+        {
+            // The one-pole loop filters below do the darkening.
+            pathA.setFilters(18000.0f, 40.0f);
+            pathB.setFilters(18000.0f, 40.0f);
+            octaveLoopA.setCutoff(2660.0f, sampleRate);
+            octaveLoopB.setCutoff(1200.0f, sampleRate);
+        }
 
         switch (program)
         {
-            case 1: shiftB.setRatio(2.0f); break;
+            case 1:
+            case oldOctaveUpProgram: shiftB.setRatio(2.0f); break;
             case 2: shiftB.setRatio(0.5f); break;
             case 3: shiftA.setRatio(0.5f); shiftB.setRatio(2.0f); break;
             default: break;
@@ -115,6 +143,11 @@ public:
     {
         feedbackGain = c.feedback * maxFeedbackGain;
         regenGain    = c.regen * maxRegenGain;
+        if (program == 1)
+        {
+            feedbackGain = 0.74f * std::pow(c.feedback, 0.9f);
+            regenGain    = 0.73f * std::pow(c.regen, 1.28f);
+        }
 
         const float timeSamples = std::min(c.timeMs * timeScale, maxTimeSeconds * 1000.0f) * 0.001f * sampleRate;
         const float decay = 0.8f * std::pow(25.0f, c.x); // X as decay: 0.8 s .. 20 s
@@ -139,11 +172,26 @@ public:
                 break;
 
             case 1:
+            {
+                // Fitted to the pedal (Measurements/LoreP2/PLAN.md, section 9).
+                // The decay hardly depends on frequency; Tone is a gentle
+                // low-pass at the output.
+                const float decay2 = 2.5f * std::pow(6.2f, c.x); // 2.5 s .. 15.5 s
+                delayA.setTimeSamples(timeSamples);
+                reverbB.setDecaySeconds(decay2);
+                reverbB.setSize(1.3f);
+                reverbB.setDamping(13600.0f);
+                reverbGain = 0.49f * std::pow(6.0f / decay2, 0.22f);
+                octaveTone.setCutoff(lowpassHz, sampleRate);
+                break;
+            }
+
             case 2:
+            case oldOctaveUpProgram:
                 delayA.setTimeSamples(timeSamples);
                 reverbB.setDecaySeconds(decay);
-                reverbB.setSize(program == 1 ? 1.2f : 1.5f);
-                reverbB.setDamping(program == 1 ? lowpassHz : lowpassHz * 0.6f);
+                reverbB.setSize(program == 2 ? 1.5f : 1.2f);
+                reverbB.setDamping(program == 2 ? lowpassHz * 0.6f : lowpassHz);
                 setLowpass(lowpassHz);
                 break;
 
@@ -188,9 +236,9 @@ private:
     // Output trim per program, so all five sit at about the same wet level
     // as the granular pedal (measured with Tests/ReverbAnalysis.cpp at
     // default knobs): P1 loses level in its band-pass and the
-    // forward/reverse blend, P2's shimmer loop builds up, P5 loses level in
+    // forward/reverse blend, P2 is quieter on the pedal, P5 loses level in
     // its band-pass and pitch crossfades.
-    static constexpr float programTrimDb[5] = { 8.0f, -7.0f, 0.0f, -1.0f, 5.5f };
+    static constexpr float programTrimDb[6] = { 8.0f, 5.2f, 0.0f, -1.0f, 5.5f, -7.0f };
 
     float tickProgram(float in)
     {
@@ -206,7 +254,20 @@ private:
             }
 
             case 1:
+            {
+                const float a = delayA.process(in + pathA.get() + pathB.get());
+                // DSP B's output holds the delay as well as the reverb, and
+                // Regen takes all of it.
+                // The reverb's input saturates: loud notes grow less in the tail.
+                const float driven = dsp::softClip(reverbDrive * a) / reverbDrive;
+                const float b = 0.53f * a + reverbGain * reverbB.process(driven);
+                pathA.process(octaveLoopA.process(a), feedbackGain);
+                pathB.process(octaveLoopB.process(shiftB.process(b)), regenGain);
+                return octaveTone.process(b);
+            }
+
             case 2:
+            case oldOctaveUpProgram:
             {
                 const float a = delayA.process(in + pathA.get());
                 const float b = reverbB.process(a + pathB.get());
@@ -214,7 +275,7 @@ private:
                 pathB.process(shiftB.process(b), regenGain);
 
                 const float wet = toneLowpass.lowpass(0.7f * a + b);
-                if (program == 1)
+                if (program == oldOctaveUpProgram)
                     return wet;
                 // Dark program: harmonic distortion after the filter.
                 return dsp::softClip(2.2f * wet) * 0.55f;
@@ -242,6 +303,9 @@ private:
     }
 
 private:
+    static constexpr float reverbDrive = 5.2f;    // program 2
+    static constexpr float spliceSeconds = 0.01f; // program 2, crossfade between reversed segments
+
     void setBand(float lowHz, float highHz) noexcept
     {
         toneHighpass.setParams(lowHz, 0.6f);
@@ -273,6 +337,8 @@ private:
     PitchShifter pitchA, pitchB; // pitch delays (program 5)
     AnalogFeedbackPath pathA, pathB;
     dsp::Svf toneLowpass, toneHighpass;
+    dsp::OnePole octaveLoopA, octaveLoopB, octaveTone; // program 2
+    float reverbGain = 1.0f;                           // program 2
 };
 
 //==============================================================================

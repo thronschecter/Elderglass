@@ -51,6 +51,7 @@ public:
         for (auto& l : lines) l.clear();
         for (auto& d : diffusers) d.clear();
         for (auto& d : damping) d.reset();
+        for (auto& l : lowCut) l.reset();
     }
 
     void setDecaySeconds(float rt60) noexcept { decay = std::max(rt60, 0.1f); }
@@ -64,6 +65,14 @@ public:
             for (auto& d : damping)
                 d.setCutoff(hz, sampleRate);
         }
+    }
+
+    // Makes the lows decay faster, 0 = off.
+    void setLowCut(float hz) noexcept
+    {
+        lowCutOn = hz > 0.0f;
+        for (auto& l : lowCut)
+            l.setCutoff(hz, sampleRate);
     }
 
     float process(float x) noexcept
@@ -88,6 +97,8 @@ public:
         {
             const float len = lineMs[i] * 0.001f * sampleRate * s + modDepth * (1.0f + lfos[i].process());
             taps[i] = damping[i].process(lines[i].read(len)) * gains[i];
+            if (lowCutOn)
+                taps[i] -= lowCut[i].process(taps[i]);
         }
 
         float out = 0.0f;
@@ -147,6 +158,8 @@ private:
     dsp::CircularBuffer lines[numLines];
     dsp::CircularBuffer diffusers[numDiffusers];
     dsp::OnePole damping[numLines];
+    dsp::OnePole lowCut[numLines];
+    bool lowCutOn = false;
     dsp::Lfo lfos[numLines];
     dsp::OnePole sizeSmoother;
 };

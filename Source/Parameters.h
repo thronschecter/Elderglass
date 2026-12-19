@@ -33,6 +33,9 @@ namespace IDs
     inline constexpr const char* sync     = "sync";
     inline constexpr const char* division = "division";
 
+    // Reverse pedal only: program II as it was before it was measured.
+    inline constexpr const char* oldOctaveUp = "oldOctaveUp";
+
     static const juce::ParameterID routing { "routing", 1 };
     static const juce::ParameterID swap    { "swap",    1 };
     static const juce::ParameterID stereo  { "stereo",  1 };
@@ -93,6 +96,11 @@ struct PedalParameterSet
     // the host gave no tempo (sync then falls back to the Time knob).
     PedalSettings read(double bpm) const;
 
+    // Reverse program 2 has its own, shorter Time range (measured on the
+    // pedal): the knob position counts, not the parameter's ms value.
+    bool usesOctaveUpTime() const;
+    bool usesOldOctaveUp() const;
+
     juce::String prefix;
     juce::RangedAudioParameter* timeParameter = nullptr;
     juce::AudioParameterBool* syncParameter = nullptr;
@@ -112,6 +120,7 @@ struct PedalParameterSet
     std::atomic<float>* warpDir  = nullptr;
     std::atomic<float>* sync     = nullptr;
     std::atomic<float>* division = nullptr;
+    std::atomic<float>* oldOctaveUp = nullptr; // reverse pedal only
 };
 
 //==============================================================================

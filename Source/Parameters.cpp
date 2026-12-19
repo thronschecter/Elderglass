@@ -1,4 +1,5 @@
 #include "Parameters.h"
+#include "DSP/ReverseModel.h"
 
 namespace
 {
@@ -7,6 +8,15 @@ namespace
         return juce::AudioParameterFloatAttributes()
             .withLabel("%")
             .withStringFromValueFunction([](float v, int) { return juce::String(juce::roundToInt(v)); });
+    }
+
+    // Tapped or synced beats too long for reverse program 2: halve until they
+    // fit, which stays in time.
+    float foldIntoOctaveUpRange(float ms)
+    {
+        while (ms > ReverseChannel::octaveUpMaxMs)
+            ms *= 0.5f;
+        return juce::jmax(ms, ReverseChannel::octaveUpMinMs);
     }
 }
 
@@ -45,6 +55,9 @@ void addPedalParameters(juce::AudioProcessorValueTreeState::ParameterLayout& lay
     group->addChild(std::make_unique<juce::AudioParameterChoice>(id(IDs::division), name("Sync Division"),
         juce::StringArray{ "1/16", "1/8T", "1/8", "1/8D", "1/4T", "1/4", "1/4D", "1/2", "1/1" }, 5));
 
+    if (prefix == IDs::reversePrefix)
+        group->addChild(std::make_unique<juce::AudioParameterBool>(id(IDs::oldOctaveUp), name("Program II Old Model"), false));
+
     layout.add(std::move(group));
 }
 
@@ -68,15 +81,28 @@ PedalParameterSet::PedalParameterSet(juce::AudioProcessorValueTreeState& state, 
     warpDir  = raw(IDs::warpDir);
     sync     = raw(IDs::sync);
     division = raw(IDs::division);
+    oldOctaveUp = raw(IDs::oldOctaveUp); // null on the granular pedal
 
     timeParameter = state.getParameter(prefix + IDs::time);
     syncParameter = dynamic_cast<juce::AudioParameterBool*>(state.getParameter(prefix + IDs::sync));
+}
+
+bool PedalParameterSet::usesOctaveUpTime() const
+{
+    return prefix == IDs::reversePrefix && juce::roundToInt(program->load()) == 1 && ! usesOldOctaveUp();
+}
+
+bool PedalParameterSet::usesOldOctaveUp() const
+{
+    return oldOctaveUp != nullptr && oldOctaveUp->load() > 0.5f;
 }
 
 PedalSettings PedalParameterSet::read(double bpm) const
 {
     PedalSettings s;
     s.program  = juce::roundToInt(program->load());
+    if (s.program == 1 && usesOldOctaveUp())
+        s.program = ReverseChannel::oldOctaveUpProgram;
     s.enabled  = enabled->load() > 0.5f;
     s.trails   = trails->load() > 0.5f;
     s.warpHeld = warp->load() > 0.5f;
@@ -91,13 +117,16 @@ PedalSettings PedalParameterSet::read(double bpm) const
 
     const auto range = Ranges::timeMs();
     float ms = time->load();
-    if (sync->load() > 0.5f && bpm > 0.0)
+    const bool synced = sync->load() > 0.5f && bpm > 0.0;
+    if (synced)
     {
         const int div = juce::jlimit(0, static_cast<int>(std::size(divisionBeats)) - 1, juce::roundToInt(division->load()));
         ms = juce::jlimit(range.start, range.end, static_cast<float>(divisionBeats[div] * 60000.0 / bpm));
     }
     s.timeMs   = ms;
     s.timeNorm = range.convertTo0to1(ms);
+    if (usesOctaveUpTime())
+        s.timeMs = synced ? foldIntoOctaveUpRange(ms) : ReverseChannel::octaveUpTimeMs(s.timeNorm);
     return s;
 }
 
@@ -128,8 +157,13 @@ void TapTempo::tap(PedalParameterSet& pedal, double pressAgeMs)
 
     if (auto* p = pedal.timeParameter)
     {
+        float knob = p->convertTo0to1(ms);
+        if (pedal.usesOctaveUpTime())
+            knob = (foldIntoOctaveUpRange(ms) - ReverseChannel::octaveUpMinMs)
+                 / (ReverseChannel::octaveUpMaxMs - ReverseChannel::octaveUpMinMs);
+
         p->beginChangeGesture();
-        p->setValueNotifyingHost(p->convertTo0to1(ms));
+        p->setValueNotifyingHost(knob);
         p->endChangeGesture();
     }
 }
