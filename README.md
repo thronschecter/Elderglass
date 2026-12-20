@@ -27,7 +27,9 @@ playing, matched to recordings of the Ensemble switch of a Strymon Cloudburst
 feeds the wet path of the first active pedal (both pedals in parallel), so that
 pedal's Mix sets how much of it you hear. As on the Cloudburst, your original playing steps
 back in that wet path as you turn up (-12 dB at 100 %); the dry signal is never
-touched.
+touched. Its **Attack** knob (next to it) sets how slowly the pad swells in;
+at 12 o'clock (70 ms) the bare pad comes in like the pedal's out of its
+reverb, fully left (the default) as fast as it can.
 Measurements and remaining differences:
 [Measurements/CloudburstEnsemble](Measurements/CloudburstEnsemble/PLAN.md).
 

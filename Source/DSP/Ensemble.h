@@ -43,6 +43,10 @@ struct EnsembleTuning
     // recorded settings differ in level only.
     static float knobGain(float amount) noexcept { return amount * amount; }
 
+    // Attack (Ensemble::setAttackMs) at which the bare strings swell in like
+    // the pedal's strings coming out of its reverb.
+    static constexpr float pedalAttackMs = 70.0f;
+
     // Knob 0..1 -> level of the original signal going into the wet path.
     // Measured on "forte": 0.25 (-12 dB). In between evenly in dB; 0 % = 1.
     static float originalGain(float amount) noexcept { return std::pow(0.25f, amount); }
@@ -51,8 +55,9 @@ struct EnsembleTuning
 class Ensemble
 {
 public:
-    void prepare(float sampleRate)
+    void prepare(float newSampleRate)
     {
+        sampleRate = newSampleRate;
         for (int b = 0; b < numBands; ++b)
         {
             const float hz = 440.0f * std::pow(2.0f, (static_cast<float>(EnsembleTuning::lowestNote + b) - 69.0f) / 12.0f);
@@ -75,8 +80,19 @@ public:
             f->prepare(sampleRate);
             f->setParams(EnsembleTuning::lowpassHz, 0.707f);
         }
+        attack = attackMs <= 0.0f ? 1.0f : 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.001f * attackMs * sampleRate));
         smoothing = 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.005f * sampleRate));
         reset();
+    }
+
+    // How slowly the strings swell in: the time constant of each band's rise,
+    // 0 = as fast as the band filters allow. See EnsembleTuning::pedalAttackMs.
+    void setAttackMs(float ms) noexcept
+    {
+        if (ms == attackMs)
+            return;
+        attackMs = ms;
+        attack = ms <= 0.0f ? 1.0f : 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.001f * ms * sampleRate));
     }
 
     void reset() noexcept
@@ -125,12 +141,13 @@ private:
         float turnRe[numBands], turnIm[numBands]; // smoothed rotation between updates
         float phase[numBands], step[numBands];    // oscillators, in cycles
         float level[numBands], levelStep[numBands];
+        float swell[numBands]; // level target after the attack
         float peak; // input level for the compression
         int counter;
 
         void reset(const float* centre) noexcept
         {
-            for (auto* a : { re1, im1, re2, im2, re3, im3, lastRe, lastIm, turnRe, turnIm, level, levelStep })
+            for (auto* a : { re1, im1, re2, im2, re3, im3, lastRe, lastIm, turnRe, turnIm, level, levelStep, swell })
                 std::fill(a, a + numBands, 0.0f);
             for (int b = 0; b < numBands; ++b)
             {
@@ -229,7 +246,9 @@ private:
 
                 target = bandGain[b] * compressed * std::sqrt(power);
             }
-            c.levelStep[b] = (target - c.level[b]) / static_cast<float>(controlInterval);
+            // Attack: a band only rises towards its level, it falls at once.
+            c.swell[b] = target > c.swell[b] ? c.swell[b] + attack * (target - c.swell[b]) : target;
+            c.levelStep[b] = (c.swell[b] - c.level[b]) / static_cast<float>(controlInterval);
         }
     }
 
@@ -237,6 +256,7 @@ private:
     float poleRe[numBands] {}, poleIm[numBands] {}, inputGain[numBands] {}, bandGain[numBands] {};
     float turnAngle[numBands] {}, turnCos[numBands] {}, turnSin[numBands] {}; // centre's rotation per update
     float smoothing = 1.0f, peakAttack = 1.0f, peakRelease = 1.0f;
+    float sampleRate = 44100.0f, attackMs = 0.0f, attack = 1.0f;
 
     Channel left {}, right {};
     dsp::Svf lowpassLeft, lowpassRight;

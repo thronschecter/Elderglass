@@ -23,6 +23,7 @@ ElderglassAudioProcessor::ElderglassAudioProcessor()
     duckParam     = parameters.getRawParameterValue(IDs::duck.getParamID());
     duckSensParam = parameters.getRawParameterValue(IDs::duckSens.getParamID());
     ensembleParam = parameters.getRawParameterValue(IDs::ensemble.getParamID());
+    ensembleAttackParam = parameters.getRawParameterValue(IDs::ensembleAttack.getParamID());
     freezeParam       = parameters.getRawParameterValue(IDs::freeze.getParamID());
     freezeTargetParam = parameters.getRawParameterValue(IDs::freezeTarget.getParamID());
 }
@@ -54,6 +55,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout ElderglassAudioProcessor::cr
         IDs::duckSens, "Duck Sensitivity", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 50.0f, percent));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         IDs::ensemble, "Ensemble", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f, percent));
+    {
+        // 12 o'clock: the bare pad swells in like the pedal's out of its reverb.
+        juce::NormalisableRange<float> attack(0.0f, 2000.0f, 1.0f);
+        attack.setSkewForCentre(EnsembleTuning::pedalAttackMs);
+        layout.add(std::make_unique<juce::AudioParameterFloat>(
+            IDs::ensembleAttack, "Ensemble Attack", attack, 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel("ms")));
+    }
     layout.add(std::make_unique<juce::AudioParameterBool>(IDs::freeze, "Glass (Freeze)", false));
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         IDs::freezeTarget, "Glass Target", juce::StringArray{ "Granular", "Both", "Reverse" },
@@ -101,6 +110,7 @@ void ElderglassAudioProcessor::prepareToPlay(double sampleRate, int)
     ducker.prepare(static_cast<float>(sampleRate));
     ensembleAmount.reset(sampleRate, 0.05);
     ensembleAmount.setCurrentAndTargetValue(ensembleParam->load() * 0.01f);
+    ensemble.setAttackMs(ensembleAttackParam->load());
     ensemble.prepare(static_cast<float>(sampleRate));
     stereoPosition = stereoParam->load() > 0.5f ? 1.0f : 0.0f;
     stereoRamp = static_cast<float>(1.0 / (0.030 * sampleRate));
@@ -165,6 +175,7 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
     duckAmount.setTargetValue(duckParam->load() * 0.01f);
     duckSensitivity.setTargetValue(duckSensParam->load() * 0.01f);
     ensembleAmount.setTargetValue(ensembleParam->load() * 0.01f);
+    ensemble.setAttackMs(ensembleAttackParam->load());
 
     const int numIn  = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();

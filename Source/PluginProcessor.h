@@ -23,7 +23,8 @@
 // and turns down both pedals' wet signals while you play; dry is untouched.
 // Ensemble (`ensemble`) adds a string-machine pad (see Ensemble) to the wet
 // input of the first pedal that is on, in parallel to both, and lowers
-// the original signal there by up to 12 dB; dry is untouched.
+// the original signal there by up to 12 dB; dry is untouched. `ensembleAttack`
+// sets how slowly the pad swells in.
 // Freeze (`freeze`, `freezeTarget`) holds the granular, the reverse or both
 // pedals' wet sound as a pad (see FreezeStage).
 // Latency is constant across routings (2 x the pedal latency), so switching
@@ -84,6 +85,7 @@ private:
     std::atomic<float>* duckParam     = nullptr;
     std::atomic<float>* duckSensParam = nullptr;
     std::atomic<float>* ensembleParam = nullptr;
+    std::atomic<float>* ensembleAttackParam = nullptr;
     std::atomic<float>* freezeParam       = nullptr;
     std::atomic<float>* freezeTargetParam = nullptr;
 

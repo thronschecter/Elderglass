@@ -174,7 +174,7 @@ function arcPath(cx, cy, r, from, to) {
 }
 
 function formatValue(paramId, v) {
-    if (paramId.endsWith("time")) return v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`;
+    if (paramId.endsWith("time") || paramId === "ensembleAttack") return v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`;
     if (paramId.endsWith("modRate")) return `${v.toFixed(2)} Hz`;
     if (paramId === "output") return `${v >= 0 ? "+" : ""}${v.toFixed(1)} dB`;
     if (paramId === "width") return `${Math.round(v)}%`;
@@ -643,6 +643,15 @@ attachTooltip(ensembleKnob, () => ({
         + "It feeds the effect of the first active pedal (both in parallel), so it follows that pedal's Mix. "
         + "Turning it up also lowers your original playing inside that effect. "
         + "The dry signal stays clean.",
+}));
+
+const ensembleAttackKnob = document.querySelector('[data-param="ensembleAttack"]');
+createKnob(ensembleAttackKnob, "ensembleAttack");
+attachTooltip(ensembleAttackKnob, () => ({
+    title: "Ensemble Attack",
+    text: "How slowly the Ensemble pad swells in. Fully left as fast as it can. "
+        + "At 12 o'clock (70 ms) the bare pad comes in like the Cloudburst's out of its reverb; "
+        + "the pedals' own reverbs soften it further. Right: slow swells.",
 }));
 
 const duckKnob = document.querySelector('[data-param="duck"]');

@@ -626,6 +626,34 @@ namespace
             silent = silent && y == 0.0f;
         check(silent, "ensemble: 0% adds exactly nothing");
 
+        // Attack: the pad swells in more slowly, not more quietly in the end.
+        auto halfway = [&](float attackMs, double& end)
+        {
+            Ensemble e;
+            e.setAttackMs(attackMs);
+            e.prepare(sr);
+            std::vector<double> p;
+            const auto x = tones({ 220.0f }, 0.25f);
+            for (size_t w = 0; w + 480 <= x.size(); w += 480)
+            {
+                double s = 0.0;
+                for (size_t i = w; i < w + 480; ++i)
+                {
+                    const float y = e.process({ x[i], x[i] }, 1.0f, false).l;
+                    s += y * y;
+                }
+                p.push_back(s);
+            }
+            end = p.back();
+            size_t k = 0;
+            while (p[k] < 0.25 * end) ++k; // half the amplitude
+            return 10.0 * static_cast<double>(k);
+        };
+        double endFast = 0.0, endPedal = 0.0;
+        const double fast = halfway(0.0f, endFast), pedal = halfway(EnsembleTuning::pedalAttackMs, endPedal);
+        std::snprintf(msg, sizeof msg, "ensemble: attack 0 / 70 ms reaches half the level after %.0f / %.0f ms", fast, pedal);
+        check(fast < 50.0 && pedal > 60.0 && pedal < 130.0 && std::abs(10.0 * std::log10(endPedal / endFast)) < 0.5, msg);
+
         // Cost, stereo channel independence, and dying away after the input.
         Ensemble e;
         e.prepare(sr);
