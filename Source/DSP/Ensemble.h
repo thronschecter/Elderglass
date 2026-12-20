@@ -3,32 +3,45 @@
 #include "DspUtils.h"
 
 //==============================================================================
-// Ensemble: a string-like pad made from upper partials of the input, modelled
-// on the Ensemble switch of the Strymon Cloudburst. Known from Strymon: 48
-// bands are analysed all the time, upper partials are generated from what each
-// band holds, and the result goes into the reverb's input.
+// Ensemble: a string-machine pad that follows the input, modelled on recordings
+// of a Strymon Cloudburst (Measurements/CloudburstEnsemble/PLAN.md, section 7).
 //
-// Here each band is a complex band-pass. Multiplying a band's phase by n gives
-// the n-th partial of whatever note is in it, so chords work without any
-// pitch detection. A slow envelope per band turns plucks into a pad.
-//
-// PRELIMINARY: everything in EnsembleTuning is an estimate. It gets replaced
-// by measured values, see Measurements/CloudburstEnsemble/PLAN.md.
+// 48 band-pass filters, one per semitone from F2 to E6, each drive their own
+// sawtooth oscillator with the level and the frequency of what the band holds.
+// No pitch detection, so chords work; the oscillators run free, so a note's
+// neighbouring bands beat slowly against it.
 //==============================================================================
 struct EnsembleTuning
 {
-    static constexpr int numBands = 48; // published by Strymon
-    static constexpr float lowestHz = 60.0f, highestHz = 2400.0f;
-    static constexpr float bandwidth = 0.09f; // pole bandwidth relative to the centre
+    // Measured: 12 bands per octave, centred on the notes of A = 440 Hz.
+    static constexpr int numBands = 48;
+    static constexpr int lowestNote = 41; // MIDI, F2
 
-    // Level of partials 2..8 relative to the input note at 100 %.
-    static constexpr int numPartials = 7;
-    static constexpr float partialGain[numPartials] = { 0.50f, 0.35f, 0.28f, 0.18f, 0.14f, 0.10f, 0.08f };
-    static constexpr float brightnessHz = 5000.0f; // partials above this get softer
+    // Pole bandwidth relative to the centre. Sets how well neighbouring
+    // semitones are separated and, with it, how fast a note speaks.
+    static constexpr float bandwidth = 0.028f;
 
-    static constexpr float attackMs = 40.0f, releaseMs = 250.0f;
+    // A band's neighbours play its note slightly out of tune.
+    static constexpr float detuneCents = 5.0f;
 
-    // Knob 0..1 -> level of the pad.
+    // Level of the sawtooth's partials (1/n) at 100 %, relative to a quiet
+    // input note. High notes are a little stronger. A compromise: steady notes
+    // come out about 1 dB below the pedal, plucked ones about 3 dB above.
+    static constexpr float sawGain = 1.45f;
+    static constexpr float tiltDbPerOctave = 0.6f; // from A2 up
+
+    // All bands together are turned down by 1 / (1 + level / this), so
+    // chords and hard attacks hardly make the pad louder.
+    static constexpr float compression = 0.16f;
+    static constexpr float compressionAttackMs = 2.0f, compressionReleaseMs = 150.0f;
+
+    // The pedal's reverb is darker than ours (Tone at noon: -10 dB at 4 kHz,
+    // -30 dB at 10 kHz). This low-pass makes up the difference to reverse
+    // program II, so the pad sounds as dark as from the pedal.
+    static constexpr float lowpassHz = 3200.0f;
+
+    // Knob 0..1 -> level of the pad. 100 % = "forte"; the pedal's two
+    // recorded settings differ in level only.
     static float knobGain(float amount) noexcept { return amount * amount; }
 };
 
@@ -37,56 +50,47 @@ class Ensemble
 public:
     void prepare(float sampleRate)
     {
-        constexpr float ratio = EnsembleTuning::highestHz / EnsembleTuning::lowestHz;
         for (int b = 0; b < numBands; ++b)
         {
-            centre[b] = EnsembleTuning::lowestHz * std::pow(ratio, static_cast<float>(b) / (numBands - 1));
-            const float radius = std::exp(-dsp::twoPi * EnsembleTuning::bandwidth * centre[b] / sampleRate);
-            poleRe[b] = radius * std::cos(dsp::twoPi * centre[b] / sampleRate);
-            poleIm[b] = radius * std::sin(dsp::twoPi * centre[b] / sampleRate);
+            const float hz = 440.0f * std::pow(2.0f, (static_cast<float>(EnsembleTuning::lowestNote + b) - 69.0f) / 12.0f);
+            centre[b] = hz / sampleRate;
+            const float radius = std::exp(-dsp::twoPi * EnsembleTuning::bandwidth * centre[b]);
+            poleRe[b] = radius * std::cos(dsp::twoPi * centre[b]);
+            poleIm[b] = radius * std::sin(dsp::twoPi * centre[b]);
             inputGain[b] = 1.0f - radius;
+            turnAngle[b] = dsp::twoPi * centre[b] * static_cast<float>(controlInterval);
+            turnCos[b] = std::cos(turnAngle[b]);
+            turnSin[b] = std::sin(turnAngle[b]);
+            // pi / 2: the first partial of a sawtooth from -1 to 1 is 2 / pi.
+            // 2: half of a real signal's amplitude sits at negative frequencies.
+            bandGain[b] = 2.0f * 0.5f * dsp::pi * EnsembleTuning::sawGain
+                        * std::pow(10.0f, 0.05f * EnsembleTuning::tiltDbPerOctave * std::max(0.0f, std::log2(hz / 110.0f)));
         }
-
-        // The bands overlap: scale so that one steady note, summed over all
-        // bands, comes out at its own level (the 2 is for the half of a real
-        // signal's amplitude that sits at negative frequencies).
-        const float middle = std::sqrt(EnsembleTuning::lowestHz * EnsembleTuning::highestHz);
-        float sum = 0.0f;
-        for (float fc : centre)
+        peakAttack  = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionAttackMs * sampleRate));
+        peakRelease = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionReleaseMs * sampleRate));
+        for (auto* f : { &lowpassLeft, &lowpassRight })
         {
-            const float offset = (middle - fc) / (EnsembleTuning::bandwidth * fc);
-            sum += std::pow(1.0f + offset * offset, -1.5f);
+            f->prepare(sampleRate);
+            f->setParams(EnsembleTuning::lowpassHz, 0.707f);
         }
-
-        for (int p = 0; p < numPartials; ++p)
-            for (int b = 0; b < numBands; ++b)
-            {
-                const float hz = static_cast<float>(p + 2) * centre[b];
-                const float tilt = hz / EnsembleTuning::brightnessHz;
-                // No partials near Nyquist: they would alias. The margin covers
-                // notes above the band's centre.
-                weight[p][b] = 1.3f * hz > 0.45f * sampleRate
-                                   ? 0.0f
-                                   : 2.0f / sum * EnsembleTuning::partialGain[p] / std::sqrt(1.0f + tilt * tilt);
-            }
-
-        attackCoeff  = coefficient(EnsembleTuning::attackMs, sampleRate);
-        releaseCoeff = coefficient(EnsembleTuning::releaseMs, sampleRate);
+        smoothing = 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.005f * sampleRate));
         reset();
     }
 
     void reset() noexcept
     {
-        left = {};
-        right = {};
+        left.reset(centre);
+        right.reset(centre);
+        lowpassLeft.reset();
+        lowpassRight.reset();
         rightRunning = false;
         idle = true;
     }
 
     // amount 0..1, already smoothed. At exactly 0 the output is exactly 0 and
-    // nothing is computed. With `stereo` off only the left input is used and
+    // nothing is computed. With `separate` off only the left input is used and
     // both outputs are the same.
-    StereoSample process(StereoSample in, float amount, bool stereo) noexcept
+    StereoSample process(StereoSample in, float amount, bool separate) noexcept
     {
         if (amount <= 0.0f)
         {
@@ -96,37 +100,51 @@ public:
         }
         idle = false;
 
-        if (stereo && ! rightRunning)
+        if (separate && ! rightRunning)
+        {
             right = left; // until now both sides were the same signal
-        rightRunning = stereo;
+            lowpassRight = lowpassLeft;
+        }
+        rightRunning = separate;
 
         const float gain = EnsembleTuning::knobGain(amount);
-        const float l = gain * tick(left, in.l);
-        return { l, stereo ? gain * tick(right, in.r) : l };
+        const float l = gain * lowpassLeft.lowpass(tick(left, in.l));
+        return { l, separate ? gain * lowpassRight.lowpass(tick(right, in.r)) : l };
     }
 
 private:
     static constexpr int numBands = EnsembleTuning::numBands;
-    static constexpr int numPartials = EnsembleTuning::numPartials;
+    static constexpr int controlInterval = 16; // samples between level / pitch updates
 
     struct Channel
     {
-        float re1[numBands] {}, im1[numBands] {};
-        float re2[numBands] {}, im2[numBands] {};
-        float re3[numBands] {}, im3[numBands] {};
-        float envelope[numBands] {};
-    };
+        float re1[numBands], im1[numBands], re2[numBands], im2[numBands], re3[numBands], im3[numBands];
+        float lastRe[numBands], lastIm[numBands]; // stage 3 at the last control update
+        float turnRe[numBands], turnIm[numBands]; // smoothed rotation between updates
+        float phase[numBands], step[numBands];    // oscillators, in cycles
+        float level[numBands], levelStep[numBands];
+        float peak; // input level for the compression
+        int counter;
 
-    static float coefficient(float ms, float sampleRate) noexcept
-    {
-        return 1.0f - std::exp(-1.0f / (0.001f * ms * sampleRate));
-    }
+        void reset(const float* centre) noexcept
+        {
+            for (auto* a : { re1, im1, re2, im2, re3, im3, lastRe, lastIm, turnRe, turnIm, level, levelStep })
+                std::fill(a, a + numBands, 0.0f);
+            for (int b = 0; b < numBands; ++b)
+            {
+                // Scattered start phases, or all bands would start with a click.
+                const float p = 0.618034f * static_cast<float>(b);
+                phase[b] = p - std::floor(p);
+                step[b] = centre[b];
+            }
+            peak = 0.0f;
+            counter = 0;
+        }
+    };
 
     // Plain loops over arrays, so the compiler can vectorise them.
     float tick(Channel& c, float x) noexcept
     {
-        float unitRe[numBands], unitIm[numBands], out[numBands];
-
         for (int b = 0; b < numBands; ++b)
         {
             // Three equal complex one-pole stages.
@@ -140,53 +158,86 @@ private:
             c.re1[b] = r1; c.im1[b] = i1;
             c.re2[b] = r2; c.im2[b] = i2;
             c.re3[b] = r3; c.im3[b] = i3;
-
-            // Neighbouring bands hear the same note with different phase
-            // shifts. Multiplied by n these would cancel the partials at some
-            // pitches. The shift of one stage is the angle between stage 3 and
-            // stage 2, so turning back by three times that angle leaves the
-            // phase of the input, equal in all bands.
-            const float sr = r3 * r2 + i3 * i2;
-            const float si = r3 * i2 - i3 * r2; // conjugate: turns back
-            const float sn = 1.0f / std::sqrt(sr * sr + si * si + 1.0e-24f);
-            const float tr = sr * sn, ti = si * sn;
-            const float t2r = tr * tr - ti * ti, t2i = 2.0f * tr * ti;
-            const float t3r = t2r * tr - t2i * ti, t3i = t2r * ti + t2i * tr;
-
-            const float level = std::sqrt(r3 * r3 + i3 * i3 + 1.0e-24f);
-            const float un = 1.0f / level;
-            unitRe[b] = (r3 * t3r - i3 * t3i) * un;
-            unitIm[b] = (r3 * t3i + i3 * t3r) * un;
-
-            const float diff = level - c.envelope[b];
-            c.envelope[b] += (diff > 0.0f ? attackCoeff : releaseCoeff) * diff;
-            out[b] = 0.0f;
         }
 
-        float powRe[numBands], powIm[numBands];
-        std::copy(std::begin(unitRe), std::end(unitRe), std::begin(powRe));
-        std::copy(std::begin(unitIm), std::end(unitIm), std::begin(powIm));
-        for (const auto& w : weight)
-            for (int b = 0; b < numBands; ++b)
-            {
-                const float re = powRe[b] * unitRe[b] - powIm[b] * unitIm[b];
-                powIm[b] = powRe[b] * unitIm[b] + powIm[b] * unitRe[b];
-                powRe[b] = re;
-                out[b] += w[b] * re;
-            }
+        const float size = std::abs(x);
+        c.peak += (size > c.peak ? peakAttack : peakRelease) * (size - c.peak);
+
+        if (--c.counter <= 0)
+        {
+            c.counter = controlInterval;
+            update(c);
+        }
+
+        float out[numBands];
+        for (int b = 0; b < numBands; ++b)
+        {
+            c.level[b] += c.levelStep[b];
+            const float dt = c.step[b];
+            float p = c.phase[b] + dt;
+            p = p >= 1.0f ? p - 1.0f : p;
+            c.phase[b] = p;
+
+            // Sawtooth, its jump rounded off over two samples against
+            // aliasing (polyBLEP).
+            const float after  = std::max(0.0f, 1.0f - p / dt);
+            const float before = std::max(0.0f, 1.0f - (1.0f - p) / dt);
+            out[b] = c.level[b] * (2.0f * p - 1.0f + after * after - before * before);
+        }
 
         float y = 0.0f;
-        for (int b = 0; b < numBands; ++b)
-            y += c.envelope[b] * out[b];
+        for (float v : out)
+            y += v;
         return y;
     }
 
-    float centre[numBands] {};
-    float poleRe[numBands] {}, poleIm[numBands] {}, inputGain[numBands] {};
-    float weight[numPartials][numBands] {};
-    float attackCoeff = 1.0f, releaseCoeff = 1.0f;
+    // Level and frequency of every band, for its oscillator.
+    void update(Channel& c) noexcept
+    {
+        // Sum of all bands' levels. While they are still building up after a
+        // hard attack, the input peak counts instead.
+        float total = 0.0f;
+        for (int b = 0; b < numBands; ++b)
+            total += 2.0f * std::sqrt(c.re3[b] * c.re3[b] + c.im3[b] * c.im3[b]);
+        const float compressed = 1.0f / (1.0f + std::max(total, 1.3f * c.peak) / EnsembleTuning::compression);
+        for (int b = 0; b < numBands; ++b)
+        {
+            const float re = c.re3[b], im = c.im3[b];
 
-    Channel left, right;
+            // How far the band has turned since the last update, minus what
+            // its centre frequency turns in that time: the note's offset from
+            // the centre. Averaged with the band's power as weight.
+            const float cr = turnCos[b], ci = turnSin[b];
+            const float dr = re * c.lastRe[b] + im * c.lastIm[b];
+            const float di = im * c.lastRe[b] - re * c.lastIm[b];
+            c.turnRe[b] += smoothing * (dr * cr + di * ci - c.turnRe[b]);
+            c.turnIm[b] += smoothing * (di * cr - dr * ci - c.turnIm[b]);
+            c.lastRe[b] = re;
+            c.lastIm[b] = im;
+
+            const float power = re * re + im * im;
+            float target = 0.0f;
+            if (power > 1.0e-14f)
+            {
+                const float offset = std::atan2(c.turnIm[b], c.turnRe[b]) / turnAngle[b]; // relative to the centre
+                const float semitones = std::clamp(offset / 0.0595f, -2.0f, 2.0f);
+                const float sign = (b & 1) != 0 ? 1.0f : -1.0f;
+                const float detune = sign * EnsembleTuning::detuneCents * std::min(1.0f, std::abs(semitones)) * 0.00057779f;
+                c.step[b] = centre[b] * (1.0f + std::clamp(offset, -0.12f, 0.12f)) * (1.0f + detune);
+
+                target = bandGain[b] * compressed * std::sqrt(power);
+            }
+            c.levelStep[b] = (target - c.level[b]) / static_cast<float>(controlInterval);
+        }
+    }
+
+    float centre[numBands] {}; // cycles per sample
+    float poleRe[numBands] {}, poleIm[numBands] {}, inputGain[numBands] {}, bandGain[numBands] {};
+    float turnAngle[numBands] {}, turnCos[numBands] {}, turnSin[numBands] {}; // centre's rotation per update
+    float smoothing = 1.0f, peakAttack = 1.0f, peakRelease = 1.0f;
+
+    Channel left {}, right {};
+    dsp::Svf lowpassLeft, lowpassRight;
     bool rightRunning = false;
     bool idle = true;
 };

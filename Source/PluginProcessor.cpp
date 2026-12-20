@@ -243,7 +243,8 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
             auto& first  = reverseFirst ? reversePedal : granularPedal;
             auto& second = reverseFirst ? granularPedal : reversePedal;
             // The pad goes to the first pedal, or past it while it is bypassed.
-            const auto pad = ensemble.process(in, ensembleNow, stereoPosition > 0.0f);
+            // Like the Cloudburst it listens to the mono sum, also in stereo.
+            const auto pad = ensemble.process({ mono, mono }, ensembleNow, false);
             const auto between = first.process(in, duck, pad);
             const float past = 1.0f - first.getEnabledGain();
             const auto y = second.process(between, duck, { past * pad.l, past * pad.r });

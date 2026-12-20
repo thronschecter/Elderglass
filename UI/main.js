@@ -639,7 +639,7 @@ const ensembleKnob = document.querySelector('[data-param="ensemble"]');
 createKnob(ensembleKnob, "ensemble");
 attachTooltip(ensembleKnob, () => ({
     title: "Ensemble",
-    text: "Adds a string-like pad made from the upper harmonics of what you play. "
+    text: "Adds a string-machine pad that follows the notes and chords you play. "
         + "It feeds the effect of the first active pedal (both in parallel), so it follows that pedal's Mix. "
         + "The dry signal stays clean.",
 }));

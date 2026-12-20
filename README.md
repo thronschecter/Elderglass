@@ -21,11 +21,12 @@ The series routings can run in **Mono** (like the hardware) or **Stereo**:
 **Width** (mid/side, 0-200 %) sets the stereo width of the output in every
 routing.
 
-**Ensemble** (0-100 %, top bar) adds a string-like pad made from the upper
-harmonics of the input, after the Ensemble switch of the Strymon Cloudburst. It
+**Ensemble** (0-100 %, top bar) adds a string-machine pad that follows your
+playing, matched to recordings of the Ensemble switch of a Strymon Cloudburst
+(100 % = "forte"): 48 semitone bands, each driving a sawtooth oscillator. It
 feeds the wet path of the first active pedal (both pedals in parallel), so that
-pedal's Mix sets how much of it you hear; the dry signal is never touched. The
-levels and timing are estimates until the real pedal is measured, see
+pedal's Mix sets how much of it you hear; the dry signal is never touched.
+Measurements and remaining differences:
 [Measurements/CloudburstEnsemble](Measurements/CloudburstEnsemble/PLAN.md).
 
 **Glass** (freeze; the footswitch below "tap · hold both") holds the granular pedal,
@@ -64,7 +65,7 @@ Source/
   DSP/
     PedalCore.h            Shared pedal shell: mix, bypass/trails, mod,
                            program fades, Dive/Rise clock, freeze
-    Ensemble.h             Ensemble: pad of upper partials (48-band analysis)
+    Ensemble.h             Ensemble: string-machine pad (48 semitone bands)
     FreezeStage.h          Freeze: holds the wet sound as a seamless pad
     ClockedResampler.h     Runs a pedal on its own clock (Dive/Rise)
     PedalModel.h           Model interface + analog feedback path

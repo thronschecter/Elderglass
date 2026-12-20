@@ -524,42 +524,101 @@ namespace
             return out;
         };
 
-        // Every pitch must give the same clean partials: no holes where two
-        // bands meet, no sounds in between, nothing at the note itself.
-        float worstDb = 0.0f, worstResidue = -200.0f;
-        for (float hz = 82.4f; hz < 1400.0f; hz *= 1.0293f) // quarter tones
+        auto tones = [](std::vector<float> hz, float amplitude)
         {
-            std::vector<float> in(static_cast<size_t>(sr));
-            for (size_t i = 0; i < in.size(); ++i)
-                in[i] = 0.1f * std::sin(dsp::twoPi * std::fmod(hz * static_cast<float>(i) / sr, 1.0f));
-            const auto out = run(in, 1.0f);
-            const size_t from = in.size() / 2, to = in.size();
-            double partials = 0.0, total = 0.0, sumW = 0.0;
-            for (int p = 0; p < EnsembleTuning::numPartials; ++p)
-            {
-                const float f = static_cast<float>(p + 2) * hz;
-                const float level = toneLevel(out, from, to, f);
-                partials += 0.5 * level * level;
-                if (f > 9000.0f)
-                    continue;
-                const float tilt = f / EnsembleTuning::brightnessHz;
-                const float want = 0.1f * EnsembleTuning::partialGain[p] / std::sqrt(1.0f + tilt * tilt);
-                worstDb = std::max(worstDb, std::abs(20.0f * std::log10(level / want)));
-            }
+            std::vector<float> x(static_cast<size_t>(sr * 2.0f), 0.0f);
+            for (float f : hz)
+                for (size_t i = 0; i < x.size(); ++i)
+                    x[i] += amplitude * static_cast<float>(std::sin(6.283185307179586 * std::fmod(static_cast<double>(f) * static_cast<double>(i) / sr, 1.0)));
+            return x;
+        };
+        const size_t from = static_cast<size_t>(sr), to = static_cast<size_t>(2.0f * sr);
+        auto note = [](int midi) { return 440.0f * std::pow(2.0f, (static_cast<float>(midi) - 69.0f) / 12.0f); };
+        auto energy = [&](const std::vector<float>& x)
+        {
+            double sum = 0.0;
             for (size_t i = from; i < to; ++i)
+                sum += static_cast<double>(x[i]) * x[i];
+            return sum / static_cast<double>(to - from);
+        };
+        // Share of the sound (dB) that belongs to none of the given notes.
+        auto residue = [&](const std::vector<float>& x, const std::vector<float>& hz)
+        {
+            std::vector<double> rest(x.begin() + static_cast<long>(from), x.begin() + static_cast<long>(to));
+            const double n = static_cast<double>(rest.size());
+            double total = 0.0, left = 0.0;
+            for (size_t i = 0; i < rest.size(); ++i)
             {
-                const double w = 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i - from) / static_cast<double>(to - from));
-                total += w * w * out[i] * out[i];
-                sumW += w * w;
+                rest[i] *= 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i) / n);
+                total += rest[i] * rest[i];
             }
-            total /= sumW;
-            worstResidue = std::max(worstResidue, static_cast<float>(10.0 * std::log10(std::abs(total - partials) / total + 1.0e-12)));
+            // Remove the 1 Hz bins around every partial (one second = 1 Hz).
+            for (float f : hz)
+                for (int p = 1; static_cast<float>(p) * f < 8000.0f; ++p)
+                {
+                    const int bin = static_cast<int>(std::lround(static_cast<float>(p) * f));
+                    const int reach = 3 + static_cast<int>(0.004f * static_cast<float>(bin)); // detuned neighbours
+                    for (int k = bin - reach; k <= bin + reach; ++k)
+                    {
+                        const double w = 6.283185307179586 * k / n;
+                        const double c1 = std::cos(w), s1 = std::sin(w);
+                        double c = 1.0, s = 0.0, re = 0.0, im = 0.0;
+                        for (double v : rest)
+                        {
+                            re += v * c; im += v * s;
+                            const double t = c * c1 - s * s1; s = s * c1 + c * s1; c = t;
+                        }
+                        c = 1.0; s = 0.0;
+                        for (double& v : rest)
+                        {
+                            v -= 2.0 / n * (re * c + im * s);
+                            const double t = c * c1 - s * s1; s = s * c1 + c * s1; c = t;
+                        }
+                    }
+                }
+            // What lies above 8 kHz is not checked.
+            dsp::OnePole lp1, lp2, lp3;
+            for (auto* f : { &lp1, &lp2, &lp3 })
+                f->setCutoff(4000.0f, sr);
+            for (double v : rest)
+            {
+                const float y = lp3.process(lp2.process(lp1.process(static_cast<float>(v))));
+                left += static_cast<double>(y) * y;
+            }
+            return static_cast<float>(10.0 * std::log10(left / total + 1.0e-12));
+        };
+
+        // The level is the measured one, across the whole range.
+        double sumDb = 0.0;
+        int count = 0;
+        for (int midi = 43; midi <= 86; midi += 3)
+        {
+            const auto out = run(tones({ note(midi) }, 0.001f), 1.0f);
+            for (int p = 2; static_cast<float>(p) * note(midi) < 1600.0f && p <= 6; ++p, ++count) // below the low-pass
+                sumDb += 20.0 * std::log10(toneLevel(out, from, to, static_cast<float>(p) * note(midi)) * static_cast<float>(p) / 0.001f);
         }
+        const float meanDb = static_cast<float>(sumDb / count);
         char msg[160];
-        std::snprintf(msg, sizeof msg, "ensemble: partials 2-8 at their set level for every pitch (worst %.1f dB off)", worstDb);
-        check(worstDb < 2.5f, msg);
-        std::snprintf(msg, sizeof msg, "ensemble: single notes give partials only (rest %.0f dB)", worstResidue);
-        check(worstResidue < -30.0f, msg);
+        std::snprintf(msg, sizeof msg, "ensemble: sawtooth partials, %.1f dB/n above a quiet note", meanDb);
+        check(std::abs(meanDb - 3.9f) < 1.5f, msg);
+
+        // Notes sounding together must not distort each other.
+        for (int semitones : { 0, 3, 4, 7 })
+        {
+            const std::vector<float> hz { note(57), note(57 + semitones) };
+            const float r = residue(run(tones(hz, 0.05f), 1.0f), hz);
+            std::snprintf(msg, sizeof msg, "ensemble: two notes %d semitones apart stay clean (rest %.0f dB)", semitones, r);
+            check(r < -15.0f, msg);
+        }
+
+        // Nothing for input outside the bands; loud notes are compressed.
+        const double inside = energy(run(tones({ 220.0f }, 0.1f), 1.0f));
+        check(energy(run(tones({ 50.0f }, 0.1f), 1.0f)) < 0.001 * inside
+                  && energy(run(tones({ 3000.0f }, 0.1f), 1.0f)) < 0.001 * inside,
+              "ensemble: silent for notes outside F2 to E6");
+        const double ratio = 10.0 * std::log10(energy(run(tones({ 220.0f }, 0.5f), 1.0f)) / energy(run(tones({ 220.0f }, 0.25f), 1.0f)));
+        std::snprintf(msg, sizeof msg, "ensemble: 6 dB more input gives %.1f dB more pad at high level", ratio);
+        check(ratio > 0.0 && ratio < 3.0, msg);
 
         const auto in = makeInput(4);
         bool silent = true;

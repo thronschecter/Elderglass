@@ -21,7 +21,7 @@
 // effect.
 // Ducking (`duck` amount, `duckSens` sensitivity) follows the plugin input
 // and turns down both pedals' wet signals while you play; dry is untouched.
-// Ensemble (`ensemble`) adds a pad of upper partials (see Ensemble) to the wet
+// Ensemble (`ensemble`) adds a string-machine pad (see Ensemble) to the wet
 // input of the first pedal that is on, in parallel to both; dry is untouched.
 // Freeze (`freeze`, `freezeTarget`) holds the granular, the reverse or both
 // pedals' wet sound as a pad (see FreezeStage).
