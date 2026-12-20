@@ -1,0 +1,11 @@
+take,source,ensemble,level,decay,purpose
+01,cable,-,-,-,Patchkabel
+02,pedal,off,-,0,Ensemble aus: nur der Hall
+03,pedal,forte,-,0,Forte
+04,pedal,forte,-,0,Forte wiederholt: Messstreuung
+05,pedal,mp,unverändert,0,mp wie bisher eingestellt
+06,pedal,mp,25,0,mp Level 25
+07,pedal,mp,50,0,mp Level 50
+08,pedal,mp,75,0,mp Level 75
+09,pedal,mp,100,0,mp Level 100
+10,pedal,forte,-,50,Forte mit längerem Hall

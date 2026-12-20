@@ -1,0 +1,5 @@
+# Aufnahmen und Auswertung bleiben lokal
+*.wav
+report*/
+__pycache__/
+*.tmp
