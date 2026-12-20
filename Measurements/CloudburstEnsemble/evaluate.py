@@ -7,6 +7,7 @@ Ergebnis: report/report.md, harmonics.png, sweep.png.
 import argparse
 import csv
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -115,12 +116,48 @@ def pair_residue(y):
     return out
 
 
-def load(folder, name, gain, lag, x):
-    d = an.read_wav(folder / f"{name}.wav")
-    ref_lag = an.lag_of(d[:, 1], x)
-    if np.corrcoef(an.shift_to(d[:, 1], ref_lag, len(x)), x)[0, 1] < 0.99:
+def read_take(path):
+    """Drei Kanaele, 24 Bit, wie record.py sie schreibt: links, rechts, Referenz."""
+    with wave.open(str(path), "rb") as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (3, 3, SR):
+            sys.exit(f"{path}: kein Take aus record.py (3 Kanäle, 24 Bit, {SR} Hz)")
+        raw = np.frombuffer(w.readframes(w.getnframes()), np.uint8).reshape(-1, 3)
+    b = np.zeros((len(raw), 4), np.uint8)
+    b[:, 1:] = raw
+    return (b.reshape(-1).view("<i4") / 2147483648.0).reshape(-1, 3)
+
+
+def calibrate(d, x):
+    """Verstaerkung und Laufzeit je Seite aus dem Patchkabel-Take, gegen die Referenz."""
+    ref_lag = an.lag_of(d[:, 2], x)
+    out = []
+    for c in range(2):
+        lag = an.lag_of(d[:, c], x) - ref_lag
+        y = an.shift_to(d[:, c], ref_lag + lag, len(x))
+        s = an.cut(x, "noise", 0, 5)
+        out.append((float(np.dot(an.cut(y, "noise", 0, 5), s) / np.dot(s, s)), lag))
+    return out
+
+
+def load(folder, name, cal, x):
+    """Take als (links, rechts), ausgerichtet und auf die Schleife korrigiert."""
+    d = read_take(folder / f"{name}.wav")
+    ref_lag = an.lag_of(d[:, 2], x)
+    if np.corrcoef(an.shift_to(d[:, 2], ref_lag, len(x)), x)[0, 1] < 0.99:
         sys.exit(f"Take {name}: Referenzkanal passt nicht zum Testsignal")
-    return an.shift_to(d[:, 0], ref_lag + lag, len(x)) / gain
+    return [an.shift_to(d[:, c], ref_lag + lag, len(x)) / gain for c, (gain, lag) in enumerate(cal)]
+
+
+def side_table(y, x):
+    """Ton nur links / nur rechts: Grundton und Obertoene an beiden Ausgaengen, dB zum Eingang."""
+    out = []
+    for name in ("left", "right"):
+        ref = an.dbp(an.power(an.cut(x, name, 0.7, 1.2)))
+        for side in y:
+            seg = an.cut(side, name, 0.7, 1.2)
+            p = [partial_power(seg, st.BASE, n) for n in PARTIALS]
+            out += [an.dbp(p[0]) - ref, an.dbp(np.nansum(p[1:])) - ref]
+    return out
 
 
 def plot_harmonics(path, data, takes):
@@ -163,13 +200,17 @@ def main():
         if not (a.takes / f"{need}.wav").exists():
             sys.exit(f"Take {need} fehlt, ohne ihn ist keine Auswertung möglich.")
     x = st.build()
-    gain, lag = an.cable_calibration(a.takes)
-    ys = {t: load(a.takes, t, gain, lag, x) for t in takes if t != "01" and (a.takes / f"{t}.wav").exists()}
-    hall = room(ys["02"], x)
-    harm = {t: harmonics(y, x, hall) for t, y in ys.items()}
+    cal = calibrate(read_take(a.takes / "01.wav"), x)
+    stereo = {t: load(a.takes, t, cal, x) for t in takes if t != "01" and (a.takes / f"{t}.wav").exists()}
+    ys = {t: y[0] for t, y in stereo.items()}
+    halls = [room(y, x) for y in stereo["02"]]
+    # Mittel beider Seiten, jede gegen ihren eigenen Hall: gleicht Loecher im Hall aus
+    harm = {t: np.mean([harmonics(y, x, h) for y, h in zip(both, halls)], axis=0) for t, both in stereo.items()}
     num, name = an.num, lambda t: [t, takes[t]["purpose"]]
 
-    md = ["# Auswertung Cloudburst Ensemble\n", f"Schleife: {20 * np.log10(abs(gain)):+.2f} dB, {lag} Samples\n",
+    md = ["# Auswertung Cloudburst Ensemble\n", "Schleife: " + ", ".join(
+              f"{side} {20 * np.log10(abs(g)):+.2f} dB, {lag} Samples" for side, (g, lag) in zip(("links", "rechts"), cal)) + "\n",
+          "Teiltonpegel sind das Mittel beider Seiten, alles Weitere stammt vom linken Ausgang.\n",
           "## Teiltöne eines Sinus\n",
           "Median über alle Töne, dB relativ zum Eingangston, Frequenzgang des Halls abgezogen. "
           "Take 02 zeigt den Messboden.\n",
@@ -197,6 +238,14 @@ def main():
            "Hohe Werte: Beide Töne liegen im selben Band und mischen sich.\n",
            an.table(["Take", "Stellung"] + [f"{s} Halbtöne" for s in st.PAIRS],
                     [name(t) + [num(v) for v in pair_residue(y)] for t, y in ys.items() if t != "02"]),
+           "## Stereo\n",
+           "Ton nur auf einem Eingang, dB zum Eingangston: Grundton / Obertöne 2-16 je Ausgang. "
+           "Auch der Hall verteilt den Ton auf beide Seiten (Take 02). Verteilen sich die Obertöne ähnlich "
+           "wie der Grundton, arbeitet Ensemble je Seite getrennt. Sind sie links und rechts gleich laut, "
+           "egal woher der Ton kommt, bildet es vorher die Mono-Summe.\n",
+           an.table(["Take", "Stellung", "Ton links: Ausgang links", "Ausgang rechts", "Ton rechts: Ausgang links", "Ausgang rechts"],
+                    [name(t) + [f"{num(v[i])} / {num(v[i + 1])}" for i in (0, 2, 4, 6)]
+                     for t, y in stereo.items() for v in [side_table(y, x)]]),
            "![Teiltöne](harmonics.png)\n", "![Sweep](sweep.png)\n"]
     a.out.mkdir(parents=True, exist_ok=True)
     plot_harmonics(a.out / "harmonics.png", harm, takes)

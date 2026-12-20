@@ -30,6 +30,8 @@ _LENGTHS = [
     ("sweep", SWEEP_LEN + 2.0),
     ("plucks", len(PLUCKS) * PLUCK_STEP),
     ("noise", 8.0),
+    ("left", 3.5),   # nur auf dem linken Eingang
+    ("right", 3.5),  # nur auf dem rechten Eingang
 ]
 SECTIONS, _t = {}, 0.0
 for _name, _len in _LENGTHS:
@@ -74,6 +76,7 @@ def pink(seconds, rms_db):
 
 
 def build():
+    """Referenzsignal, mono. Was das Pedal bekommt, steht in channels()."""
     out = np.zeros(int(round(TOTAL * SR)))
 
     def put(x, section, offset=0.0):
@@ -97,4 +100,16 @@ def build():
         x = sum(pluck(f) for f in notes)
         put(x / np.abs(x).max() * db(-12), "plucks", k * PLUCK_STEP)
     put(pink(5.0, -24), "noise")
+    put(sine(BASE, TONE_ON), "left")
+    put(sine(BASE, TONE_ON), "right")
+    return out
+
+
+def channels(x):
+    """Aus dem Referenzsignal: (links, rechts, Referenz). Beide Seiten sind
+    gleich, nur in "left" und "right" schweigt die jeweils andere."""
+    out = np.repeat(np.asarray(x)[:, None], 3, axis=1)
+    for name, silent in (("left", 1), ("right", 0)):
+        a = int(round(SECTIONS[name][0] * SR))
+        out[a:a + int(SECTIONS[name][1] * SR), silent] = 0
     return out

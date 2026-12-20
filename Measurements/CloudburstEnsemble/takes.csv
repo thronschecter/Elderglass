@@ -1,5 +1,5 @@
 take,source,ensemble,level,decay,purpose
-01,cable,-,-,-,Patchkabel
+01,cable,-,-,-,Zwei Patchkabel statt Pedal
 02,pedal,off,-,0,Ensemble aus: nur der Hall
 03,pedal,forte,-,0,Forte
 04,pedal,forte,-,0,Forte wiederholt: Messstreuung
