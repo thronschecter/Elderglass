@@ -5,6 +5,7 @@
 #include "Parameters.h"
 #include "DSP/PedalCore.h"
 #include "DSP/Ducker.h"
+#include "DSP/Ensemble.h"
 #include "MidiLearn.h"
 
 //==============================================================================
@@ -20,6 +21,8 @@
 // effect.
 // Ducking (`duck` amount, `duckSens` sensitivity) follows the plugin input
 // and turns down both pedals' wet signals while you play; dry is untouched.
+// Ensemble (`ensemble`) adds a pad of upper partials (see Ensemble) to the wet
+// input of the first pedal that is on, in parallel to both; dry is untouched.
 // Freeze (`freeze`, `freezeTarget`) holds the granular, the reverse or both
 // pedals' wet sound as a pad (see FreezeStage).
 // Latency is constant across routings (2 x the pedal latency), so switching
@@ -79,6 +82,7 @@ private:
     std::atomic<float>* widthParam   = nullptr;
     std::atomic<float>* duckParam     = nullptr;
     std::atomic<float>* duckSensParam = nullptr;
+    std::atomic<float>* ensembleParam = nullptr;
     std::atomic<float>* freezeParam       = nullptr;
     std::atomic<float>* freezeTargetParam = nullptr;
 
@@ -87,7 +91,8 @@ private:
     float routingGain = 1.0f, routingRamp = 0.001f;
     // Swap crossfade position: 0 = reverse left / granular right, 1 = swapped.
     float swapPosition = 0.0f, swapRamp = 0.001f;
-    juce::SmoothedValue<float> outputGain, width, duckAmount, duckSensitivity;
+    juce::SmoothedValue<float> outputGain, width, duckAmount, duckSensitivity, ensembleAmount;
+    Ensemble ensemble;
     Ducker ducker;
     // Series stereo blend of the inputs: 0 = mono sum to both, 1 = L/R.
     float stereoPosition = 0.0f, stereoRamp = 0.001f;

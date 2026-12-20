@@ -22,6 +22,7 @@ ElderglassAudioProcessor::ElderglassAudioProcessor()
     widthParam   = parameters.getRawParameterValue(IDs::width.getParamID());
     duckParam     = parameters.getRawParameterValue(IDs::duck.getParamID());
     duckSensParam = parameters.getRawParameterValue(IDs::duckSens.getParamID());
+    ensembleParam = parameters.getRawParameterValue(IDs::ensemble.getParamID());
     freezeParam       = parameters.getRawParameterValue(IDs::freeze.getParamID());
     freezeTargetParam = parameters.getRawParameterValue(IDs::freezeTarget.getParamID());
 }
@@ -51,6 +52,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout ElderglassAudioProcessor::cr
         IDs::duck, "Duck Amount", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f, percent));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         IDs::duckSens, "Duck Sensitivity", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 50.0f, percent));
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        IDs::ensemble, "Ensemble", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f, percent));
     layout.add(std::make_unique<juce::AudioParameterBool>(IDs::freeze, "Glass (Freeze)", false));
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         IDs::freezeTarget, "Glass Target", juce::StringArray{ "Granular", "Both", "Reverse" },
@@ -96,6 +99,9 @@ void ElderglassAudioProcessor::prepareToPlay(double sampleRate, int)
     duckSensitivity.reset(sampleRate, 0.05);
     duckSensitivity.setCurrentAndTargetValue(duckSensParam->load() * 0.01f);
     ducker.prepare(static_cast<float>(sampleRate));
+    ensembleAmount.reset(sampleRate, 0.05);
+    ensembleAmount.setCurrentAndTargetValue(ensembleParam->load() * 0.01f);
+    ensemble.prepare(static_cast<float>(sampleRate));
     stereoPosition = stereoParam->load() > 0.5f ? 1.0f : 0.0f;
     stereoRamp = static_cast<float>(1.0 / (0.030 * sampleRate));
 
@@ -158,6 +164,7 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
     outputGain.setTargetValue(juce::Decibels::decibelsToGain(outputParam->load()));
     duckAmount.setTargetValue(duckParam->load() * 0.01f);
     duckSensitivity.setTargetValue(duckSensParam->load() * 0.01f);
+    ensembleAmount.setTargetValue(ensembleParam->load() * 0.01f);
 
     const int numIn  = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -203,6 +210,8 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
         const float duck = ducker.process(std::max(std::abs(l), std::abs(r)),
                                           duckSensitivity.getNextValue(), duckAmount.getNextValue());
 
+        const float ensembleNow = ensembleAmount.getNextValue();
+
         if (activeRouting == static_cast<int>(Routing::Parallel))
         {
             // Swap moves the pedals between the two paths. During the
@@ -211,8 +220,11 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
             const float g = swapPosition;
             const float revIn  = (1.0f - g) * l + g * r;
             const float granIn = (1.0f - g) * r + g * l;
-            const float rev  = reversePedal.process({ revIn, revIn }, duck).l;
-            const float gran = granularPedal.process({ granIn, granIn }, duck).l;
+            const auto pad = ensemble.process({ l, r }, ensembleNow, true);
+            const float revPad  = (1.0f - g) * pad.l + g * pad.r;
+            const float granPad = (1.0f - g) * pad.r + g * pad.l;
+            const float rev  = reversePedal.process({ revIn, revIn }, duck, { revPad, revPad }).l;
+            const float gran = granularPedal.process({ granIn, granIn }, duck, { granPad, granPad }).l;
             const float pl = (1.0f - g) * rev + g * gran;
             const float pr = (1.0f - g) * gran + g * rev;
 
@@ -227,9 +239,14 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
             // Mono: both sides get the mono sum (the hardware). Stereo: L/R.
             const float mono = 0.5f * (l + r);
             const StereoSample in { mono + stereoPosition * (l - mono), mono + stereoPosition * (r - mono) };
-            const auto y = activeRouting == static_cast<int>(Routing::ReverseIntoGranular)
-                               ? granularPedal.process(reversePedal.process(in, duck), duck)
-                               : reversePedal.process(granularPedal.process(in, duck), duck);
+            const bool reverseFirst = activeRouting == static_cast<int>(Routing::ReverseIntoGranular);
+            auto& first  = reverseFirst ? reversePedal : granularPedal;
+            auto& second = reverseFirst ? granularPedal : reversePedal;
+            // The pad goes to the first pedal, or past it while it is bypassed.
+            const auto pad = ensemble.process(in, ensembleNow, stereoPosition > 0.0f);
+            const auto between = first.process(in, duck, pad);
+            const float past = 1.0f - first.getEnabledGain();
+            const auto y = second.process(between, duck, { past * pad.l, past * pad.r });
             yl = y.l;
             yr = y.r;
 

@@ -126,6 +126,7 @@ target_sources(Elderglass PRIVATE
     Source/DSP/GrainStage.h
     Source/DSP/FdnReverb.h
     Source/DSP/PitchShifter.h
+    Source/DSP/Ensemble.h
     Source/DSP/PedalModel.h
     Source/DSP/PedalCore.h
     Source/DSP/GranularModel.h

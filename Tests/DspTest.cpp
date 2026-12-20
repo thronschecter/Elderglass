@@ -11,6 +11,7 @@
 #include "../Source/DSP/GranularModel.h"
 #include "../Source/DSP/ReverseModel.h"
 #include "../Source/DSP/Ducker.h"
+#include "../Source/DSP/Ensemble.h"
 
 namespace
 {
@@ -496,6 +497,118 @@ namespace
         check(baselineOk && chaosOk && chaosStep < 1.5f * baselineStep + 0.05f, msg);
     }
 
+    // Amplitude of the sine at `hz` in x[from, to), Hann-windowed.
+    float toneLevel(const std::vector<float>& x, size_t from, size_t to, float hz)
+    {
+        double re = 0.0, im = 0.0, sum = 0.0;
+        for (size_t i = from; i < to; ++i)
+        {
+            const double w = 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i - from) / static_cast<double>(to - from));
+            const double phase = 6.283185307179586 * hz * static_cast<double>(i) / sr;
+            re += w * x[i] * std::cos(phase);
+            im += w * x[i] * std::sin(phase);
+            sum += w;
+        }
+        return static_cast<float>(2.0 * std::sqrt(re * re + im * im) / sum);
+    }
+
+    void testEnsemble()
+    {
+        auto run = [](const std::vector<float>& in, float amount)
+        {
+            Ensemble e;
+            e.prepare(sr);
+            std::vector<float> out(in.size());
+            for (size_t i = 0; i < in.size(); ++i)
+                out[i] = e.process({ in[i], in[i] }, amount, false).l;
+            return out;
+        };
+
+        // Every pitch must give the same clean partials: no holes where two
+        // bands meet, no sounds in between, nothing at the note itself.
+        float worstDb = 0.0f, worstResidue = -200.0f;
+        for (float hz = 82.4f; hz < 1400.0f; hz *= 1.0293f) // quarter tones
+        {
+            std::vector<float> in(static_cast<size_t>(sr));
+            for (size_t i = 0; i < in.size(); ++i)
+                in[i] = 0.1f * std::sin(dsp::twoPi * std::fmod(hz * static_cast<float>(i) / sr, 1.0f));
+            const auto out = run(in, 1.0f);
+            const size_t from = in.size() / 2, to = in.size();
+            double partials = 0.0, total = 0.0, sumW = 0.0;
+            for (int p = 0; p < EnsembleTuning::numPartials; ++p)
+            {
+                const float f = static_cast<float>(p + 2) * hz;
+                const float level = toneLevel(out, from, to, f);
+                partials += 0.5 * level * level;
+                if (f > 9000.0f)
+                    continue;
+                const float tilt = f / EnsembleTuning::brightnessHz;
+                const float want = 0.1f * EnsembleTuning::partialGain[p] / std::sqrt(1.0f + tilt * tilt);
+                worstDb = std::max(worstDb, std::abs(20.0f * std::log10(level / want)));
+            }
+            for (size_t i = from; i < to; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos(6.283185307179586 * static_cast<double>(i - from) / static_cast<double>(to - from));
+                total += w * w * out[i] * out[i];
+                sumW += w * w;
+            }
+            total /= sumW;
+            worstResidue = std::max(worstResidue, static_cast<float>(10.0 * std::log10(std::abs(total - partials) / total + 1.0e-12)));
+        }
+        char msg[160];
+        std::snprintf(msg, sizeof msg, "ensemble: partials 2-8 at their set level for every pitch (worst %.1f dB off)", worstDb);
+        check(worstDb < 2.5f, msg);
+        std::snprintf(msg, sizeof msg, "ensemble: single notes give partials only (rest %.0f dB)", worstResidue);
+        check(worstResidue < -30.0f, msg);
+
+        const auto in = makeInput(4);
+        bool silent = true;
+        for (float y : run(in, 0.0f))
+            silent = silent && y == 0.0f;
+        check(silent, "ensemble: 0% adds exactly nothing");
+
+        // Cost, stereo channel independence, and dying away after the input.
+        Ensemble e;
+        e.prepare(sr);
+        const auto start = std::chrono::steady_clock::now();
+        bool finite = true, rightSilent = true;
+        for (float x : in)
+        {
+            const auto y = e.process({ x, 0.0f }, 1.0f, true);
+            finite = finite && std::isfinite(y.l) && std::isfinite(y.r);
+            rightSilent = rightSilent && std::abs(y.r) < 1.0e-6f;
+        }
+        const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() / 4.0;
+        std::snprintf(msg, sizeof msg, "ensemble: stereo sides are independent and finite (CPU %.1f%% of one core)", 100.0 * cpu);
+        check(finite && rightSilent, msg);
+        float tail = 0.0f;
+        for (int i = 0; i < static_cast<int>(sr * 4.0f); ++i)
+        {
+            const float y = e.process({}, 1.0f, true).l;
+            finite = finite && std::isfinite(y);
+            if (i > static_cast<int>(sr * 3.9f))
+                tail = std::max(tail, std::abs(y));
+        }
+        check(finite && tail < 1.0e-5f, "ensemble: dies away after the input stops");
+
+        // The pad enters the wet path only.
+        PedalCore dry(std::make_unique<ReverseModel>()), wet(std::make_unique<ReverseModel>());
+        PedalSettings s;
+        s.mix = 0.0f;
+        dry.setSettings(s);
+        dry.prepare(sr);
+        s.mix = 1.0f;
+        wet.setSettings(s);
+        wet.prepare(sr);
+        float dryOut = 0.0f, wetOut = 0.0f;
+        for (float x : in)
+        {
+            dryOut = std::max(dryOut, std::abs(dry.process({}, 1.0f, { x, x }).l));
+            wetOut = std::max(wetOut, std::abs(wet.process({}, 1.0f, { x, x }).l));
+        }
+        check(dryOut < 1.0e-5f && wetOut > 0.05f, "ensemble: reaches the wet path, never the dry path");
+    }
+
     void testDucker()
     {
         auto run = [](float level, float sensitivity, float amount, float seconds)
@@ -585,6 +698,7 @@ int main()
     testOldOctaveUp();
     testDiveRise();
     testDucker();
+    testEnsemble();
     testFreezeSustains<GranularModel>("granular");
     testFreezeSustains<ReverseModel>("reverse ");
     testFreezeMonoAndEmpty();

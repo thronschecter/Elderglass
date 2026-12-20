@@ -635,6 +635,15 @@ const outputKnob = document.querySelector('[data-param="output"]');
 createKnob(outputKnob, "output");
 attachTooltip(outputKnob, () => ({ title: "Output", text: "Overall output level of the plugin." }));
 
+const ensembleKnob = document.querySelector('[data-param="ensemble"]');
+createKnob(ensembleKnob, "ensemble");
+attachTooltip(ensembleKnob, () => ({
+    title: "Ensemble",
+    text: "Adds a string-like pad made from the upper harmonics of what you play. "
+        + "It feeds the effect of the first active pedal (both in parallel), so it follows that pedal's Mix. "
+        + "The dry signal stays clean.",
+}));
+
 const duckKnob = document.querySelector('[data-param="duck"]');
 createKnob(duckKnob, "duck");
 attachTooltip(duckKnob, () => ({

@@ -43,6 +43,7 @@ namespace IDs
     static const juce::ParameterID output  { "output",  1 };
     static const juce::ParameterID duck     { "duck",     1 };
     static const juce::ParameterID duckSens { "duckSens", 1 };
+    static const juce::ParameterID ensemble { "ensemble", 1 };
     // Freeze footswitch and which pedals it holds (FreezeTarget). Freeze is
     // never restored from a saved session: the frozen sound isn't saved.
     static const juce::ParameterID freeze       { "freeze",       1 };
