@@ -135,19 +135,28 @@ Was das Pedal macht (Tone 12 Uhr, Decay, Pre-Delay und Mod 0):
 
 Der Hall steht bei Mod 0 still (Take 02 zeigt keine Seitenbänder).
 
-Modell gegen Pedal, durch den in Take 02 gemessenen Hall gerechnet:
-- Dauertöne: Teiltöne 2-10 und Pegelreihe 0-2,5 dB zu leise.
-- Gezupfte Töne: über 2 kHz im Mittel etwa 3 dB zu laut, beim tiefen E 5 dB.
-- Sehr kurze Töne (20 ms): 3 dB zu laut.
+Modell gegen Pedal (forte), durch den in Take 02 gemessenen Hall gerechnet, Original darin
+mit Faktor 0,25 wie am Pedal:
+- Klavierstück (Mondscheinsonate, 75 s), nur die Fläche: 87 Hz bis 1,4 kHz höchstens 1,2 dB
+  daneben, über 2 kHz 2-3 dB zu laut, unter 87 Hz 5 dB zu leise.
+- Dauertöne: Teiltöne 2-16 meist unter 1 dB daneben, die höchsten Töne 2-5 dB zu leise,
+  der tiefste 5 dB zu leise. Pegelreihe bis 1,4 dB daneben.
+- Gezupfte Töne: über 1 kHz im Mittel etwa 3 dB zu laut, beim tiefen E 4-6 dB.
 - Zweiklänge: Das Modell ist sauberer als das Pedal.
-- Höhen über 4 kHz im Sweep: 2-7 dB zu leise, auch weil das Pedal hörbares Aliasing hat.
+
+In der Klavieraufnahme waren die Pedal-Ausgänge vertauscht (Faktor 0,25 ergab sich nur über
+Kreuz). Der Verkabelungstest mit Pedal kann das nicht erkennen, weil das Pedal mono summiert.
 
 Diese Werte gelten vor dem Tiefpass der Fläche (3,2 kHz). Er gleicht aus, dass der Hall des
 Cloudburst dunkler ist als unserer: bei 4 / 10 kHz -10 / -30 dB gegen -4 / -12 dB in
 Reverse-Programm II. In dunkleren Programmen (IV, Granular) klingt die Fläche etwas dumpfer
 als am Pedal.
 
-Bewusst nicht übernommen: Auf forte wird das Originalsignal vor dem Hall um etwa 4-6 dB
-leiser. Der Regler in Elderglass fügt nur etwas hinzu. Ebenso nicht nachgebildet: das Aliasing.
+Übernommen: Auf forte geht das Originalsignal nur mit Faktor 0,25 (-12 dB) in den Hall.
+Das ist die phasengleiche Messung aus Rauschen und Sweep in Take 03 und 04; die frühere Angabe
+von 4-6 dB war falsch, weil der Grundton der Fläche mitgezählt wurde. Der Regler in Elderglass
+senkt das Original im Hallweg ebenso ab, stufenlos von 0 dB (0 %) bis -12 dB (100 %), der
+trockene Anteil bleibt gleich. Der Verlauf dazwischen ist gewählt, nicht gemessen. Sind beide
+Pedale in Reihe aktiv, gilt das nur für das erste. Nicht nachgebildet: das Aliasing.
 
 Noch offen: `plucks` (E6) genauer, Takes 06-10, Hörvergleich mit Gitarre.

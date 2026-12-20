@@ -211,6 +211,7 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
                                           duckSensitivity.getNextValue(), duckAmount.getNextValue());
 
         const float ensembleNow = ensembleAmount.getNextValue();
+        const float original = EnsembleTuning::originalGain(ensembleNow); // makes room for the pad in the wet path
 
         if (activeRouting == static_cast<int>(Routing::Parallel))
         {
@@ -223,8 +224,8 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
             const auto pad = ensemble.process({ l, r }, ensembleNow, true);
             const float revPad  = (1.0f - g) * pad.l + g * pad.r;
             const float granPad = (1.0f - g) * pad.r + g * pad.l;
-            const float rev  = reversePedal.process({ revIn, revIn }, duck, { revPad, revPad }).l;
-            const float gran = granularPedal.process({ granIn, granIn }, duck, { granPad, granPad }).l;
+            const float rev  = reversePedal.process({ revIn, revIn }, duck, { revPad, revPad }, original).l;
+            const float gran = granularPedal.process({ granIn, granIn }, duck, { granPad, granPad }, original).l;
             const float pl = (1.0f - g) * rev + g * gran;
             const float pr = (1.0f - g) * gran + g * rev;
 
@@ -245,9 +246,9 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
             // The pad goes to the first pedal, or past it while it is bypassed.
             // Like the Cloudburst it listens to the mono sum, also in stereo.
             const auto pad = ensemble.process({ mono, mono }, ensembleNow, false);
-            const auto between = first.process(in, duck, pad);
+            const auto between = first.process(in, duck, pad, original);
             const float past = 1.0f - first.getEnabledGain();
-            const auto y = second.process(between, duck, { past * pad.l, past * pad.r });
+            const auto y = second.process(between, duck, { past * pad.l, past * pad.r }, 1.0f + past * (original - 1.0f));
             yl = y.l;
             yr = y.r;
 

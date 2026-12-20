@@ -25,7 +25,9 @@ routing.
 playing, matched to recordings of the Ensemble switch of a Strymon Cloudburst
 (100 % = "forte"): 48 semitone bands, each driving a sawtooth oscillator. It
 feeds the wet path of the first active pedal (both pedals in parallel), so that
-pedal's Mix sets how much of it you hear; the dry signal is never touched.
+pedal's Mix sets how much of it you hear. As on the Cloudburst, your original playing steps
+back in that wet path as you turn up (-12 dB at 100 %); the dry signal is never
+touched.
 Measurements and remaining differences:
 [Measurements/CloudburstEnsemble](Measurements/CloudburstEnsemble/PLAN.md).
 

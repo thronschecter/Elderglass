@@ -641,6 +641,7 @@ attachTooltip(ensembleKnob, () => ({
     title: "Ensemble",
     text: "Adds a string-machine pad that follows the notes and chords you play. "
         + "It feeds the effect of the first active pedal (both in parallel), so it follows that pedal's Mix. "
+        + "Turning it up also lowers your original playing inside that effect. "
         + "The dry signal stays clean.",
 }));
 

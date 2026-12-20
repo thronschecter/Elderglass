@@ -19,7 +19,8 @@
 //   - Ducking: process() takes a per-sample gain for the wet signal only
 //     (see Ducker); the dry path is never touched.
 //   - wetSend: a signal process() adds to the wet path's input only, never
-//     to the dry path (see Ensemble).
+//     to the dry path (see Ensemble). wetInput scales the input signal on
+//     its way into the wet path, again without touching the dry path.
 //   - Freeze: holds the wet sound as an endless pad and fades the live
 //     effect out (see FreezeStage). Program changes only fade the live part,
 //     so they never interrupt the pad.
@@ -109,7 +110,8 @@ public:
         freeze.setFrozen(s.frozen);
     }
 
-    StereoSample process(StereoSample in, float wetDuck = 1.0f, StereoSample wetSend = {}) noexcept
+    StereoSample process(StereoSample in, float wetDuck = 1.0f, StereoSample wetSend = {},
+                         float wetInput = 1.0f) noexcept
     {
         // Dry path, delayed to line up with the wet path's resampler latency.
         const StereoSample dry = dryDelay[dryIndex];
@@ -143,7 +145,8 @@ public:
         // the freeze), so a frozen pad plays on through a program change.
         const float inGain = enabledGain * programGain;
         liveGain = programGain;
-        const auto wet = resampler.process({ (in.l + wetSend.l) * inGain, (in.r + wetSend.r) * inGain }, clockRatio,
+        const auto wet = resampler.process({ (in.l * wetInput + wetSend.l) * inGain,
+                                             (in.r * wetInput + wetSend.r) * inGain }, clockRatio,
                                            [this](StereoSample x) { return tickEngine(x); });
 
         const float wetGain = std::sin(0.5f * dsp::pi * mix) * wetDuck * (settings.trails ? 1.0f : enabledGain);

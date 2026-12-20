@@ -25,10 +25,9 @@ struct EnsembleTuning
     static constexpr float detuneCents = 5.0f;
 
     // Level of the sawtooth's partials (1/n) at 100 %, relative to a quiet
-    // input note. High notes are a little stronger. A compromise: steady notes
-    // come out about 1 dB below the pedal, plucked ones about 3 dB above.
-    static constexpr float sawGain = 1.45f;
-    static constexpr float tiltDbPerOctave = 0.6f; // from A2 up
+    // input note. Fitted to test tones and a piano piece at once: within about
+    // 1 dB of the pedal up to 1.4 kHz, 2-3 dB too strong above 2 kHz.
+    static constexpr float sawGain = 1.75f;
 
     // All bands together are turned down by 1 / (1 + level / this), so
     // chords and hard attacks hardly make the pad louder.
@@ -43,6 +42,10 @@ struct EnsembleTuning
     // Knob 0..1 -> level of the pad. 100 % = "forte"; the pedal's two
     // recorded settings differ in level only.
     static float knobGain(float amount) noexcept { return amount * amount; }
+
+    // Knob 0..1 -> level of the original signal going into the wet path.
+    // Measured on "forte": 0.25 (-12 dB). In between evenly in dB; 0 % = 1.
+    static float originalGain(float amount) noexcept { return std::pow(0.25f, amount); }
 };
 
 class Ensemble
@@ -63,8 +66,7 @@ public:
             turnSin[b] = std::sin(turnAngle[b]);
             // pi / 2: the first partial of a sawtooth from -1 to 1 is 2 / pi.
             // 2: half of a real signal's amplitude sits at negative frequencies.
-            bandGain[b] = 2.0f * 0.5f * dsp::pi * EnsembleTuning::sawGain
-                        * std::pow(10.0f, 0.05f * EnsembleTuning::tiltDbPerOctave * std::max(0.0f, std::log2(hz / 110.0f)));
+            bandGain[b] = 2.0f * 0.5f * dsp::pi * EnsembleTuning::sawGain;
         }
         peakAttack  = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionAttackMs * sampleRate));
         peakRelease = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionReleaseMs * sampleRate));

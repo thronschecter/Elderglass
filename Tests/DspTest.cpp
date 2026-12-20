@@ -666,6 +666,35 @@ namespace
             wetOut = std::max(wetOut, std::abs(wet.process({}, 1.0f, { x, x }).l));
         }
         check(dryOut < 1.0e-5f && wetOut > 0.05f, "ensemble: reaches the wet path, never the dry path");
+
+        // The original steps back in the wet path only: none at 0 %, -12 dB at 100 %.
+        auto originalLevel = [&](float mix, float amount)
+        {
+            PedalCore full(std::make_unique<ReverseModel>()), lowered(std::make_unique<ReverseModel>());
+            PedalSettings p;
+            p.mix = mix;
+            p.feedback = 0.0f;
+            p.mod = 0.0f;
+            double a = 0.0, b = 0.0;
+            for (auto* core : { &full, &lowered })
+            {
+                core->setSettings(p);
+                core->prepare(sr);
+            }
+            for (float x : in)
+            {
+                const float u = full.process({ x, x }).l;
+                const float v = lowered.process({ x, x }, 1.0f, {}, EnsembleTuning::originalGain(amount)).l;
+                a += u * u;
+                b += v * v;
+            }
+            return 10.0 * std::log10(b / a);
+        };
+        const double wetFull = originalLevel(1.0f, 1.0f), wetHalf = originalLevel(1.0f, 0.5f);
+        std::snprintf(msg, sizeof msg, "ensemble: original in the wet path %.1f dB at 50%%, %.1f dB at 100%%", wetHalf, wetFull);
+        check(std::abs(wetFull + 12.0) < 0.7 && std::abs(wetHalf + 6.0) < 0.7, msg);
+        check(originalLevel(1.0f, 0.0f) == 0.0 && std::abs(originalLevel(0.0f, 1.0f)) < 1.0e-6,
+              "ensemble: original unchanged at 0% and in the dry path");
     }
 
     void testDucker()
