@@ -24,8 +24,12 @@ ElderglassAudioProcessor::ElderglassAudioProcessor()
     duckSensParam = parameters.getRawParameterValue(IDs::duckSens.getParamID());
     ensembleParam = parameters.getRawParameterValue(IDs::ensemble.getParamID());
     ensembleAttackParam = parameters.getRawParameterValue(IDs::ensembleAttack.getParamID());
+    ensembleSectionParam = parameters.getRawParameterValue(IDs::ensembleSection.getParamID());
     freezeParam       = parameters.getRawParameterValue(IDs::freeze.getParamID());
     freezeTargetParam = parameters.getRawParameterValue(IDs::freezeTarget.getParamID());
+    // A new instance starts with every default: that is Init. A session saved
+    // before presets existed loads without a name.
+    parameters.state.setProperty(presetProperty, "Init", nullptr);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout ElderglassAudioProcessor::createParameterLayout()
@@ -36,7 +40,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ElderglassAudioProcessor::cr
         IDs::routing, "Routing",
         juce::StringArray{ "Reverse > Granular", "Granular > Reverse", "Parallel" }, 0));
     layout.add(std::make_unique<juce::AudioParameterBool>(IDs::swap, "Parallel Swap", false));
-    layout.add(std::make_unique<juce::AudioParameterBool>(IDs::stereo, "Series Stereo", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(IDs::stereo, "Series Stereo", true));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         IDs::width, "Stereo Width",
         juce::NormalisableRange<float>(0.0f, 200.0f, 0.1f), 100.0f,
@@ -63,6 +67,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout ElderglassAudioProcessor::cr
             IDs::ensembleAttack, "Ensemble Attack", attack, 0.0f,
             juce::AudioParameterFloatAttributes().withLabel("ms")));
     }
+    // 0 % is the pedal; the default, so the measured sound stays the start.
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        IDs::ensembleSection, "Ensemble Section", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f, percent));
     layout.add(std::make_unique<juce::AudioParameterBool>(IDs::freeze, "Glass (Freeze)", false));
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         IDs::freezeTarget, "Glass Target", juce::StringArray{ "Granular", "Both", "Reverse" },
@@ -110,6 +117,8 @@ void ElderglassAudioProcessor::prepareToPlay(double sampleRate, int)
     ducker.prepare(static_cast<float>(sampleRate));
     ensembleAmount.reset(sampleRate, 0.05);
     ensembleAmount.setCurrentAndTargetValue(ensembleParam->load() * 0.01f);
+    ensembleSection.reset(sampleRate, 0.05);
+    ensembleSection.setCurrentAndTargetValue(ensembleSectionParam->load() * 0.01f);
     ensemble.setAttackMs(ensembleAttackParam->load());
     ensemble.prepare(static_cast<float>(sampleRate));
     stereoPosition = stereoParam->load() > 0.5f ? 1.0f : 0.0f;
@@ -176,6 +185,7 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
     duckSensitivity.setTargetValue(duckSensParam->load() * 0.01f);
     ensembleAmount.setTargetValue(ensembleParam->load() * 0.01f);
     ensemble.setAttackMs(ensembleAttackParam->load());
+    ensembleSection.setTargetValue(ensembleSectionParam->load() * 0.01f);
 
     const int numIn  = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -222,6 +232,7 @@ void ElderglassAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, ju
                                           duckSensitivity.getNextValue(), duckAmount.getNextValue());
 
         const float ensembleNow = ensembleAmount.getNextValue();
+        ensemble.setSection(ensembleSection.getNextValue());
         const float original = EnsembleTuning::originalGain(ensembleNow); // makes room for the pad in the wet path
 
         if (activeRouting == static_cast<int>(Routing::Parallel))
@@ -297,6 +308,25 @@ void ElderglassAudioProcessor::tap(const juce::String& pedalPrefix, double press
         reverseTap.tap(reverseParams, pressAgeMs);
     else if (pedalPrefix == IDs::granularPrefix)
         granularTap.tap(granularParams, pressAgeMs);
+}
+
+juce::var ElderglassAudioProcessor::getPresetList() const
+{
+    auto list = factoryPresets.toVar();
+    list.getDynamicObject()->setProperty("current", getPresetName());
+    return list;
+}
+
+juce::String ElderglassAudioProcessor::loadPreset(int index)
+{
+    const auto name = factoryPresets.load(index, *this);
+    parameters.state.setProperty(presetProperty, name, nullptr);
+    return name;
+}
+
+juce::String ElderglassAudioProcessor::getPresetName() const
+{
+    return parameters.state.getProperty(presetProperty).toString();
 }
 
 juce::AudioProcessorEditor* ElderglassAudioProcessor::createEditor()

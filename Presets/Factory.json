@@ -1,0 +1,719 @@
+{
+ "_comment": "Elderglass factory presets. Values in parameter units (%, ms, Hz, dB; programs and choices as index from 0, switches as 0/1). Parameters not listed load their default; the faceplate, freeze look and MIDI learn are kept.",
+ "categories": [
+  {
+   "name": "Bright",
+   "presets": [
+    {
+     "name": "Glass Shimmer",
+     "values": {
+      "rev_program": 1,
+      "rev_feedback": 30,
+      "rev_regen": 55,
+      "rev_x": 70,
+      "rev_time": 380,
+      "rev_tone": 75,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "output": -2.0
+     }
+    },
+    {
+     "name": "Crystal Grains",
+     "values": {
+      "routing": 1,
+      "rev_program": 0,
+      "rev_feedback": 25,
+      "rev_regen": 20,
+      "rev_x": 60,
+      "rev_time": 500,
+      "rev_tone": 65,
+      "rev_mix": 30,
+      "gran_program": 1,
+      "gran_feedback": 35,
+      "gran_regen": 30,
+      "gran_x": 35,
+      "gran_time": 420,
+      "gran_tone": 80,
+      "gran_mix": 40,
+      "output": -1.5
+     }
+    },
+    {
+     "name": "Backwards Sparkle",
+     "values": {
+      "rev_program": 0,
+      "rev_feedback": 35,
+      "rev_regen": 25,
+      "rev_x": 100,
+      "rev_time": 600,
+      "rev_tone": 72,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "output": -5.0
+     }
+    },
+    {
+     "name": "Harmonizer Fifths",
+     "values": {
+      "rev_program": 4,
+      "rev_feedback": 20,
+      "rev_regen": 15,
+      "rev_x": 40,
+      "rev_time": 120,
+      "rev_tone": 65,
+      "rev_mix": 40,
+      "gran_enabled": 0,
+      "output": -2.0
+     }
+    },
+    {
+     "name": "Arpeggio Ladder",
+     "values": {
+      "rev_program": 4,
+      "rev_feedback": 55,
+      "rev_regen": 25,
+      "rev_x": 60,
+      "rev_time": 350,
+      "rev_tone": 70,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "output": -3.0
+     }
+    },
+    {
+     "name": "Random Glitter",
+     "values": {
+      "rev_enabled": 0,
+      "gran_program": 4,
+      "gran_feedback": 40,
+      "gran_regen": 35,
+      "gran_x": 70,
+      "gran_time": 300,
+      "gran_tone": 85,
+      "gran_mix": 40
+     }
+    },
+    {
+     "name": "Stereo Halo",
+     "values": {
+      "routing": 2,
+      "rev_program": 1,
+      "rev_feedback": 25,
+      "rev_regen": 40,
+      "rev_x": 60,
+      "rev_time": 420,
+      "rev_tone": 70,
+      "rev_mix": 50,
+      "gran_program": 1,
+      "gran_feedback": 30,
+      "gran_regen": 20,
+      "gran_x": 30,
+      "gran_time": 380,
+      "gran_tone": 75,
+      "gran_mix": 45,
+      "width": 150,
+      "output": -3.0
+     }
+    },
+    {
+     "name": "Choppy Light",
+     "values": {
+      "rev_enabled": 0,
+      "gran_program": 0,
+      "gran_feedback": 30,
+      "gran_regen": 20,
+      "gran_x": 85,
+      "gran_time": 250,
+      "gran_tone": 78,
+      "gran_mix": 40,
+      "output": 0.5
+     }
+    },
+    {
+     "name": "Airy Bloom",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 45,
+      "rev_x": 55,
+      "rev_time": 500,
+      "rev_tone": 70,
+      "rev_mix": 40,
+      "gran_enabled": 0,
+      "duck": 40,
+      "output": 1.0
+     }
+    },
+    {
+     "name": "Ducked Shimmer",
+     "values": {
+      "routing": 0,
+      "rev_program": 1,
+      "rev_feedback": 30,
+      "rev_regen": 60,
+      "rev_x": 80,
+      "rev_time": 450,
+      "rev_tone": 72,
+      "rev_mix": 55,
+      "gran_program": 1,
+      "gran_feedback": 25,
+      "gran_regen": 15,
+      "gran_x": 40,
+      "gran_time": 450,
+      "gran_tone": 70,
+      "gran_mix": 30,
+      "duck": 70,
+      "duckSens": 55,
+      "output": 3.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "Bright + Ensemble",
+   "presets": [
+    {
+     "name": "Cloudburst Strings",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 0,
+      "rev_regen": 10,
+      "rev_x": 45,
+      "rev_time": 450,
+      "rev_tone": 77,
+      "rev_mix": 50,
+      "gran_enabled": 0,
+      "ensemble": 70,
+      "ensembleAttack": 70,
+      "ensembleSection": 0,
+      "output": 2.5
+     }
+    },
+    {
+     "name": "Silver Section",
+     "values": {
+      "rev_program": 1,
+      "rev_feedback": 25,
+      "rev_regen": 35,
+      "rev_x": 65,
+      "rev_time": 420,
+      "rev_tone": 82,
+      "rev_mix": 50,
+      "gran_enabled": 0,
+      "ensemble": 60,
+      "ensembleAttack": 120,
+      "ensembleSection": 100,
+      "output": 1.0
+     }
+    },
+    {
+     "name": "String Shimmer",
+     "values": {
+      "rev_program": 1,
+      "rev_feedback": 30,
+      "rev_regen": 55,
+      "rev_x": 80,
+      "rev_time": 450,
+      "rev_tone": 85,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "ensemble": 55,
+      "ensembleAttack": 200,
+      "ensembleSection": 60,
+      "output": 1.0
+     }
+    },
+    {
+     "name": "Bowed Grains",
+     "values": {
+      "routing": 1,
+      "rev_enabled": 0,
+      "gran_program": 1,
+      "gran_feedback": 30,
+      "gran_regen": 25,
+      "gran_x": 30,
+      "gran_time": 400,
+      "gran_tone": 85,
+      "gran_mix": 45,
+      "ensemble": 60,
+      "ensembleAttack": 150,
+      "ensembleSection": 100,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Piano Halo",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 30,
+      "rev_x": 60,
+      "rev_time": 450,
+      "rev_tone": 80,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "duck": 30,
+      "ensemble": 65,
+      "ensembleAttack": 70,
+      "ensembleSection": 100,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Guitar Strings",
+     "values": {
+      "rev_program": 1,
+      "rev_feedback": 25,
+      "rev_regen": 30,
+      "rev_x": 55,
+      "rev_time": 400,
+      "rev_tone": 77,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "ensemble": 60,
+      "ensembleAttack": 70,
+      "ensembleSection": 0,
+      "output": 1.0
+     }
+    },
+    {
+     "name": "Parallel Choir",
+     "values": {
+      "routing": 2,
+      "rev_program": 1,
+      "rev_feedback": 25,
+      "rev_regen": 45,
+      "rev_x": 65,
+      "rev_time": 420,
+      "rev_tone": 84,
+      "rev_mix": 50,
+      "gran_program": 3,
+      "gran_feedback": 30,
+      "gran_regen": 20,
+      "gran_x": 20,
+      "gran_time": 600,
+      "gran_tone": 82,
+      "gran_mix": 45,
+      "width": 140,
+      "ensemble": 55,
+      "ensembleAttack": 150,
+      "ensembleSection": 80
+     }
+    },
+    {
+     "name": "Fifth Strings",
+     "values": {
+      "rev_program": 4,
+      "rev_feedback": 20,
+      "rev_regen": 15,
+      "rev_x": 40,
+      "rev_time": 160,
+      "rev_tone": 80,
+      "rev_mix": 40,
+      "gran_enabled": 0,
+      "ensemble": 50,
+      "ensembleAttack": 100,
+      "ensembleSection": 60,
+      "output": 0.5
+     }
+    },
+    {
+     "name": "Slow Bright Swell",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 25,
+      "rev_x": 70,
+      "rev_time": 500,
+      "rev_tone": 84,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "ensemble": 70,
+      "ensembleAttack": 900,
+      "ensembleSection": 100,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Sparkle Pad",
+     "values": {
+      "routing": 1,
+      "rev_program": 1,
+      "rev_feedback": 25,
+      "rev_regen": 40,
+      "rev_x": 75,
+      "rev_time": 450,
+      "rev_tone": 82,
+      "rev_mix": 50,
+      "gran_program": 4,
+      "gran_feedback": 30,
+      "gran_regen": 25,
+      "gran_x": 50,
+      "gran_time": 350,
+      "gran_tone": 85,
+      "gran_mix": 35,
+      "ensemble": 50,
+      "ensembleAttack": 300,
+      "ensembleSection": 40,
+      "output": -1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "Dark",
+   "presets": [
+    {
+     "name": "Undertow",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 30,
+      "rev_regen": 45,
+      "rev_x": 65,
+      "rev_time": 500,
+      "rev_tone": 25,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "output": 0.5
+     }
+    },
+    {
+     "name": "Tape Shadows",
+     "values": {
+      "rev_enabled": 0,
+      "gran_program": 2,
+      "gran_feedback": 50,
+      "gran_regen": 25,
+      "gran_mod": 35,
+      "gran_modRate": 0.5,
+      "gran_x": 25,
+      "gran_time": 520,
+      "gran_tone": 30,
+      "gran_mix": 40
+     }
+    },
+    {
+     "name": "Slow Reverse Night",
+     "values": {
+      "rev_program": 0,
+      "rev_feedback": 40,
+      "rev_regen": 20,
+      "rev_x": 90,
+      "rev_time": 900,
+      "rev_tone": 30,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "output": -3.5
+     }
+    },
+    {
+     "name": "Abyss",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 40,
+      "rev_regen": 10,
+      "rev_x": 85,
+      "rev_time": 800,
+      "rev_tone": 25,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Grain Fog",
+     "values": {
+      "rev_enabled": 0,
+      "gran_program": 3,
+      "gran_feedback": 45,
+      "gran_regen": 35,
+      "gran_x": 15,
+      "gran_time": 700,
+      "gran_tone": 28,
+      "gran_mix": 50,
+      "output": 0.5
+     }
+    },
+    {
+     "name": "Murky Grit",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 30,
+      "rev_regen": 35,
+      "rev_x": 50,
+      "rev_time": 450,
+      "rev_tone": 15,
+      "rev_mix": 40,
+      "gran_enabled": 0,
+      "output": 1.0
+     }
+    },
+    {
+     "name": "Falling Lows",
+     "values": {
+      "routing": 1,
+      "rev_program": 3,
+      "rev_feedback": 15,
+      "rev_regen": 10,
+      "rev_x": 60,
+      "rev_time": 500,
+      "rev_tone": 30,
+      "rev_mix": 35,
+      "gran_program": 2,
+      "gran_feedback": 35,
+      "gran_regen": 50,
+      "gran_x": 40,
+      "gran_time": 380,
+      "gran_tone": 35,
+      "gran_mix": 40
+     }
+    },
+    {
+     "name": "Dark Ducking",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 30,
+      "rev_regen": 40,
+      "rev_x": 70,
+      "rev_time": 500,
+      "rev_tone": 22,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "duck": 75,
+      "duckSens": 55,
+      "output": 3.5
+     }
+    },
+    {
+     "name": "Midnight Parallel",
+     "values": {
+      "routing": 2,
+      "rev_program": 0,
+      "rev_feedback": 35,
+      "rev_regen": 20,
+      "rev_x": 80,
+      "rev_time": 700,
+      "rev_tone": 30,
+      "rev_mix": 45,
+      "gran_program": 2,
+      "gran_feedback": 35,
+      "gran_regen": 20,
+      "gran_x": 30,
+      "gran_time": 450,
+      "gran_tone": 30,
+      "gran_mix": 45,
+      "width": 130,
+      "output": -3.0
+     }
+    },
+    {
+     "name": "Warbled Memory",
+     "values": {
+      "rev_enabled": 0,
+      "gran_program": 0,
+      "gran_feedback": 45,
+      "gran_regen": 20,
+      "gran_mod": 55,
+      "gran_modRate": 0.35,
+      "gran_x": 20,
+      "gran_time": 650,
+      "gran_tone": 25,
+      "gran_mix": 45,
+      "output": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Dark + Ensemble",
+   "presets": [
+    {
+     "name": "Low Strings",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 25,
+      "rev_regen": 30,
+      "rev_x": 60,
+      "rev_time": 450,
+      "rev_tone": 22,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "ensemble": 65,
+      "ensembleAttack": 150,
+      "ensembleSection": 100,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Cello Fog",
+     "values": {
+      "routing": 1,
+      "rev_enabled": 0,
+      "gran_program": 3,
+      "gran_feedback": 35,
+      "gran_regen": 25,
+      "gran_x": 15,
+      "gran_time": 650,
+      "gran_tone": 22,
+      "gran_mix": 45,
+      "ensemble": 60,
+      "ensembleAttack": 250,
+      "ensembleSection": 100,
+      "output": 2.0
+     }
+    },
+    {
+     "name": "Dark Machine",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 10,
+      "rev_x": 60,
+      "rev_time": 450,
+      "rev_tone": 27,
+      "rev_mix": 50,
+      "gran_enabled": 0,
+      "ensemble": 70,
+      "ensembleAttack": 70,
+      "ensembleSection": 0,
+      "output": 2.5
+     }
+    },
+    {
+     "name": "Elegy",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 25,
+      "rev_regen": 10,
+      "rev_x": 80,
+      "rev_time": 600,
+      "rev_tone": 22,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "ensemble": 65,
+      "ensembleAttack": 700,
+      "ensembleSection": 100,
+      "output": 3.5
+     }
+    },
+    {
+     "name": "Requiem Pad",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 25,
+      "rev_regen": 50,
+      "rev_x": 85,
+      "rev_time": 500,
+      "rev_tone": 17,
+      "rev_mix": 55,
+      "gran_program": 3,
+      "gran_feedback": 30,
+      "gran_regen": 20,
+      "gran_x": 15,
+      "gran_time": 650,
+      "gran_tone": 22,
+      "gran_mix": 40,
+      "ensemble": 60,
+      "ensembleAttack": 400,
+      "ensembleSection": 80,
+      "output": 4.0
+     }
+    },
+    {
+     "name": "Shadow Machine",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 10,
+      "rev_x": 55,
+      "rev_time": 450,
+      "rev_tone": 27,
+      "rev_mix": 45,
+      "gran_enabled": 0,
+      "duck": 40,
+      "ensemble": 60,
+      "ensembleAttack": 70,
+      "ensembleSection": 0,
+      "output": 2.5
+     }
+    },
+    {
+     "name": "Reverse Strings",
+     "values": {
+      "rev_program": 0,
+      "rev_feedback": 30,
+      "rev_regen": 20,
+      "rev_x": 100,
+      "rev_time": 800,
+      "rev_tone": 27,
+      "rev_mix": 50,
+      "gran_enabled": 0,
+      "ensemble": 55,
+      "ensembleAttack": 200,
+      "ensembleSection": 70
+     }
+    },
+    {
+     "name": "Slow Dark Swell",
+     "values": {
+      "rev_program": 3,
+      "rev_feedback": 15,
+      "rev_regen": 10,
+      "rev_x": 75,
+      "rev_time": 550,
+      "rev_tone": 20,
+      "rev_mix": 60,
+      "gran_enabled": 0,
+      "ensemble": 75,
+      "ensembleAttack": 1500,
+      "ensembleSection": 100,
+      "output": 4.5
+     }
+    },
+    {
+     "name": "Analog Orchestra",
+     "values": {
+      "routing": 1,
+      "rev_program": 3,
+      "rev_feedback": 10,
+      "rev_regen": 10,
+      "rev_x": 60,
+      "rev_time": 500,
+      "rev_tone": 27,
+      "rev_mix": 45,
+      "gran_program": 2,
+      "gran_feedback": 35,
+      "gran_regen": 15,
+      "gran_x": 30,
+      "gran_time": 420,
+      "gran_tone": 27,
+      "gran_mix": 40,
+      "ensemble": 60,
+      "ensembleAttack": 120,
+      "ensembleSection": 100,
+      "output": 2.5
+     }
+    },
+    {
+     "name": "Ducked Dark Strings",
+     "values": {
+      "rev_program": 2,
+      "rev_feedback": 25,
+      "rev_regen": 35,
+      "rev_x": 65,
+      "rev_time": 500,
+      "rev_tone": 22,
+      "rev_mix": 55,
+      "gran_enabled": 0,
+      "duck": 60,
+      "ensemble": 65,
+      "ensembleAttack": 100,
+      "ensembleSection": 100,
+      "output": 3.5
+     }
+    }
+   ]
+  }
+ ]
+}

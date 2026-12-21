@@ -90,6 +90,17 @@ ElderglassAudioProcessorEditor::ElderglassAudioProcessorEditor(ElderglassAudioPr
                           processorRef.getMidiLearn().clear(args[0].toString());
                       completion(juce::var());
                   })
+              .withNativeFunction("presets",
+                  [this](const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion completion)
+                  {
+                      completion(processorRef.getPresetList());
+                  })
+              .withNativeFunction("loadPreset",
+                  [this](const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion)
+                  {
+                      // args: preset index, -1 for Init. Returns the loaded name.
+                      completion(processorRef.loadPreset(args.isEmpty() ? -1 : static_cast<int>(args[0])));
+                  })
               .withNativeFunction("midiMap",
                   [this](const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion completion)
                   {

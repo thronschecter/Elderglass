@@ -723,6 +723,62 @@ namespace
         check(std::abs(wetFull + 12.0) < 0.7 && std::abs(wetHalf + 6.0) < 0.7, msg);
         check(originalLevel(1.0f, 0.0f) == 0.0 && std::abs(originalLevel(0.0f, 1.0f)) < 1.0e-6,
               "ensemble: original unchanged at 0% and in the dry path");
+
+        // Section: 0 is exactly the pedal, 1 a string section at the same
+        // level, stereo in series and still independent sides in parallel.
+        {
+            const auto chord = tones({ 196.0f, 233.08f, 293.66f, 392.0f }, 0.05f);
+            auto play = [&](float section, bool separate, float rightInput)
+            {
+                Ensemble e;
+                e.prepare(sr);
+                e.setSection(section);
+                std::vector<StereoSample> out(chord.size());
+                for (size_t i = 0; i < chord.size(); ++i)
+                    out[i] = e.process({ chord[i], rightInput * chord[i] }, 1.0f, separate);
+                return out;
+            };
+            auto power = [&](const std::vector<StereoSample>& x)
+            {
+                double sum = 0.0;
+                for (size_t i = from; i < to; ++i)
+                    sum += 0.5 * (static_cast<double>(x[i].l) * x[i].l + static_cast<double>(x[i].r) * x[i].r);
+                return sum;
+            };
+            const auto pedal = play(0.0f, false, 1.0f);
+            const auto plain = run(chord, 1.0f);
+            bool same = true;
+            for (size_t i = 0; i < pedal.size(); ++i)
+                same = same && pedal[i].l == plain[i] && pedal[i].r == plain[i];
+            check(same, "ensemble: section 0% is exactly the pedal");
+
+            const auto start = std::chrono::steady_clock::now();
+            const auto full = play(1.0f, false, 1.0f);
+            const double cpu = 100.0 * std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() / 2.0;
+            double l2 = 0.0, r2 = 0.0, lr = 0.0;
+            bool finite = true;
+            for (size_t i = from; i < to; ++i)
+            {
+                finite = finite && std::isfinite(full[i].l) && std::isfinite(full[i].r);
+                l2 += static_cast<double>(full[i].l) * full[i].l;
+                r2 += static_cast<double>(full[i].r) * full[i].r;
+                lr += static_cast<double>(full[i].l) * full[i].r;
+            }
+            const double level = 10.0 * std::log10(power(full) / power(pedal)), corr = lr / std::sqrt(l2 * r2);
+            std::snprintf(msg, sizeof msg, "ensemble: section 100%% level %.2f dB against the pedal, sides correlate %.2f (CPU %.1f%%)", level, corr, cpu);
+            check(finite && std::abs(level) < 1.0 && corr > 0.2 && corr < 0.85, msg);
+
+            const auto parallel = play(1.0f, true, 0.0f);
+            double leftPower = 0.0, rightMax = 0.0;
+            for (size_t i = from; i < to; ++i)
+            {
+                leftPower += static_cast<double>(parallel[i].l) * parallel[i].l;
+                rightMax = std::max(rightMax, static_cast<double>(std::abs(parallel[i].r)));
+            }
+            const double parallelLevel = 10.0 * std::log10(leftPower / power(pedal));
+            std::snprintf(msg, sizeof msg, "ensemble: section 100%% in parallel keeps the sides apart (level %.2f dB)", parallelLevel);
+            check(rightMax < 1.0e-6 && std::abs(parallelLevel) < 1.0, msg);
+        }
     }
 
     void testDucker()

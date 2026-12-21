@@ -631,6 +631,68 @@ refreshFreezeLook();
 faceplateState.valueChangedEvent.addListener(refreshFaceplate);
 refreshFaceplate();
 
+// ---------------------------------------------------------------------------
+// Presets: the menu lists Init and the factory presets by category; the
+// arrows step through them in menu order. Loading happens in the processor
+// (it sets every parameter), the knobs follow through their relays.
+// ---------------------------------------------------------------------------
+const presetsNative = getNativeFunction("presets");
+const loadPresetNative = getNativeFunction("loadPreset");
+const presetSelect = document.getElementById("presetSelect");
+let presetOrder = [];
+
+function showPreset(name) {
+    const match = [...presetSelect.options].find((o) => o.value !== "" && o.textContent === name);
+    let unnamed = presetSelect.querySelector('option[value=""]');
+    if (match) {
+        presetSelect.value = match.value;
+        unnamed?.remove();
+        return;
+    }
+    // A session saved before presets existed: no name to show.
+    if (!unnamed) {
+        unnamed = new Option("Preset", "");
+        unnamed.disabled = true;
+        unnamed.hidden = true;
+        presetSelect.prepend(unnamed);
+    }
+    presetSelect.value = "";
+}
+
+async function loadPreset(index) {
+    showPreset(await loadPresetNative(index));
+}
+
+presetsNative().then((list) => {
+    presetSelect.append(new Option("Init", "-1"));
+    presetOrder = [-1];
+    for (const category of list.categories) {
+        const group = document.createElement("optgroup");
+        group.label = category.name;
+        for (const preset of category.presets) {
+            group.append(new Option(preset.name, String(preset.index)));
+            presetOrder.push(preset.index);
+        }
+        presetSelect.append(group);
+    }
+    showPreset(list.current);
+});
+
+presetSelect.addEventListener("change", () => loadPreset(Number(presetSelect.value)));
+const stepPreset = (direction) => {
+    if (presetOrder.length === 0) return;
+    const at = presetSelect.value === "" ? -1 : presetOrder.indexOf(Number(presetSelect.value));
+    const next = at < 0 ? 0 : (at + direction + presetOrder.length) % presetOrder.length;
+    loadPreset(presetOrder[next]);
+};
+document.getElementById("presetPrev").addEventListener("click", () => stepPreset(-1));
+document.getElementById("presetNext").addEventListener("click", () => stepPreset(1));
+attachTooltip(presetSelect, () => ({
+    title: "Presets",
+    text: "Factory presets, sorted into bright and dark, with and without the Ensemble strings. "
+        + "Loading one sets every control; the face plates and your MIDI mappings stay.",
+}));
+
 const outputKnob = document.querySelector('[data-param="output"]');
 createKnob(outputKnob, "output");
 attachTooltip(outputKnob, () => ({ title: "Output", text: "Overall output level of the plugin." }));
@@ -652,6 +714,15 @@ attachTooltip(ensembleAttackKnob, () => ({
     text: "How slowly the Ensemble pad swells in. Fully left as fast as it can. "
         + "At 12 o'clock (70 ms) the bare pad comes in like the Cloudburst's out of its reverb; "
         + "the pedals' own reverbs soften it further. Right: slow swells.",
+}));
+
+const ensembleSectionKnob = document.querySelector('[data-param="ensembleSection"]');
+createKnob(ensembleSectionKnob, "ensembleSection");
+attachTooltip(ensembleSectionKnob, () => ({
+    title: "Ensemble Section",
+    text: "Turns the string machine into a string section. 0 %: the Cloudburst's sawtooths. "
+        + "Towards 100 % two more players join with vibrato and their own slight drift, "
+        + "with the resonances of a wooden body and a chorus. Suits piano; for guitar 0 % often sounds better.",
 }));
 
 const duckKnob = document.querySelector('[data-param="duck"]');

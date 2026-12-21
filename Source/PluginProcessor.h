@@ -6,6 +6,7 @@
 #include "DSP/PedalCore.h"
 #include "DSP/Ducker.h"
 #include "DSP/Ensemble.h"
+#include "Presets.h"
 #include "MidiLearn.h"
 
 //==============================================================================
@@ -24,7 +25,8 @@
 // Ensemble (`ensemble`) adds a string-machine pad (see Ensemble) to the wet
 // input of the first pedal that is on, in parallel to both, and lowers
 // the original signal there by up to 12 dB; dry is untouched. `ensembleAttack`
-// sets how slowly the pad swells in.
+// sets how slowly the pad swells in, `ensembleSection` turns its sawtooths
+// into a string section.
 // Freeze (`freeze`, `freezeTarget`) holds the granular, the reverse or both
 // pedals' wet sound as a pad (see FreezeStage).
 // Latency is constant across routings (2 x the pedal latency), so switching
@@ -64,18 +66,26 @@ public:
 
     MidiLearn& getMidiLearn() { return midiLearn; }
 
+    // Message thread: factory presets for the UI's preset menu. The name of
+    // the last loaded preset is kept in the saved state.
+    juce::var getPresetList() const;
+    juce::String loadPreset(int index);
+    juce::String getPresetName() const;
+
     juce::AudioProcessorValueTreeState parameters;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     static constexpr int pedalLatency = PedalCore::latencySamples;
+    static inline const juce::Identifier presetProperty { "preset" };
 
     PedalCore reversePedal, granularPedal;
     PedalParameterSet reverseParams, granularParams;
     TapTempo reverseTap, granularTap;
     // Declared after the parameter sets it points into.
     MidiLearn midiLearn;
+    FactoryPresets factoryPresets;
 
     std::atomic<float>* routingParam = nullptr;
     std::atomic<float>* swapParam    = nullptr;
@@ -86,6 +96,7 @@ private:
     std::atomic<float>* duckSensParam = nullptr;
     std::atomic<float>* ensembleParam = nullptr;
     std::atomic<float>* ensembleAttackParam = nullptr;
+    std::atomic<float>* ensembleSectionParam = nullptr;
     std::atomic<float>* freezeParam       = nullptr;
     std::atomic<float>* freezeTargetParam = nullptr;
 
@@ -94,7 +105,7 @@ private:
     float routingGain = 1.0f, routingRamp = 0.001f;
     // Swap crossfade position: 0 = reverse left / granular right, 1 = swapped.
     float swapPosition = 0.0f, swapRamp = 0.001f;
-    juce::SmoothedValue<float> outputGain, width, duckAmount, duckSensitivity, ensembleAmount;
+    juce::SmoothedValue<float> outputGain, width, duckAmount, duckSensitivity, ensembleAmount, ensembleSection;
     Ensemble ensemble;
     Ducker ducker;
     // Series stereo blend of the inputs: 0 = mono sum to both, 1 = L/R.

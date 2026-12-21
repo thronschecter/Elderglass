@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DspUtils.h"
+#include "Section.h"
 
 //==============================================================================
 // Ensemble: a string-machine pad that follows the input, modelled on recordings
@@ -10,6 +11,10 @@
 // sawtooth oscillator with the level and the frequency of what the band holds.
 // No pitch detection, so chords work; the oscillators run free, so a note's
 // neighbouring bands beat slowly against it.
+//
+// Section (setSection) turns the pedal's sawtooths into a string section:
+// two more players per note with vibrato and drift, body resonances and a
+// chorus. Taken over from Elderstrings; at 0 the sound is exactly the pedal's.
 //==============================================================================
 struct EnsembleTuning
 {
@@ -72,6 +77,12 @@ public:
             // pi / 2: the first partial of a sawtooth from -1 to 1 is 2 / pi.
             // 2: half of a real signal's amplitude sits at negative frequencies.
             bandGain[b] = 2.0f * 0.5f * dsp::pi * EnsembleTuning::sawGain;
+            // Every player has their own vibrato speed, 5 to 6.4 Hz.
+            for (int v = 0; v < numVoices; ++v)
+            {
+                const float spread = 0.618034f * static_cast<float>(b * numVoices + v);
+                vibratoStep[v][b] = (5.0f + 1.4f * (spread - std::floor(spread))) * static_cast<float>(controlInterval) / sampleRate;
+            }
         }
         peakAttack  = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionAttackMs * sampleRate));
         peakRelease = 1.0f - std::exp(-1.0f / (0.001f * EnsembleTuning::compressionReleaseMs * sampleRate));
@@ -82,6 +93,12 @@ public:
         }
         attack = attackMs <= 0.0f ? 1.0f : 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.001f * attackMs * sampleRate));
         smoothing = 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.005f * sampleRate));
+        vibratoRise = 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.35f * sampleRate));
+        driftStep = std::sqrt(static_cast<float>(controlInterval) / sampleRate);
+        driftLeak = std::exp(-static_cast<float>(controlInterval) / (0.8f * sampleRate));
+        bodyLeft.prepare(sampleRate);
+        bodyRight.prepare(sampleRate);
+        chorus.prepare(sampleRate);
         reset();
     }
 
@@ -95,19 +112,29 @@ public:
         attack = ms <= 0.0f ? 1.0f : 1.0f - std::exp(-static_cast<float>(controlInterval) / (0.001f * ms * sampleRate));
     }
 
+    // Section, 0..1, already smoothed: 0 is the pedal, two sawtooths per note.
+    // Towards 1 two more players join, all three with vibrato and their own
+    // drift, then body resonances and a chorus. Without `separate` the extra
+    // players sit left and right, so the pad turns stereo; with it each side
+    // hears both.
+    void setSection(float s) noexcept { section = std::clamp(s, 0.0f, 1.0f); }
+
     void reset() noexcept
     {
         left.reset(centre);
         right.reset(centre);
         lowpassLeft.reset();
         lowpassRight.reset();
+        bodyLeft.reset();
+        bodyRight.reset();
+        chorus.reset();
         rightRunning = false;
         idle = true;
     }
 
     // amount 0..1, already smoothed. At exactly 0 the output is exactly 0 and
-    // nothing is computed. With `separate` off only the left input is used and
-    // both outputs are the same.
+    // nothing is computed. With `separate` off only the left input is used and,
+    // at Section 0, both outputs are the same.
     StereoSample process(StereoSample in, float amount, bool separate) noexcept
     {
         if (amount <= 0.0f)
@@ -126,13 +153,47 @@ public:
         rightRunning = separate;
 
         const float gain = EnsembleTuning::knobGain(amount);
-        const float l = gain * lowpassLeft.lowpass(tick(left, in.l));
-        return { l, separate ? gain * lowpassRight.lowpass(tick(right, in.r)) : l };
+        if (section <= 0.0f)
+        {
+            const float l = gain * lowpassLeft.lowpass(tick(left, in.l, false));
+            if (separate)
+                return { l, gain * lowpassRight.lowpass(tick(right, in.r, false)) };
+            lowpassRight = lowpassLeft; // ready for Section
+            return { l, l };
+        }
+
+        // Same power at any Section: the first player gives way.
+        const float main = gain / std::sqrt(1.0f + section * section), side = section * main;
+        StereoSample pad;
+        if (separate)
+        {
+            const float l = tick(left, in.l, true), lSide = 0.7071f * (left.sideA + left.sideB);
+            const float r = tick(right, in.r, true), rSide = 0.7071f * (right.sideA + right.sideB);
+            pad = { main * l + side * lSide, main * r + side * rSide };
+        }
+        else
+        {
+            // Each side hears mostly one of the extra players.
+            const float m = tick(left, in.l, true);
+            pad = { main * m + side * (0.92f * left.sideA + 0.38f * left.sideB),
+                    main * m + side * (0.38f * left.sideA + 0.92f * left.sideB) };
+        }
+        pad = { lowpassLeft.lowpass(pad.l), lowpassRight.lowpass(pad.r) };
+
+        pad.l += section * (bodyLeft.process(pad.l) - pad.l);
+        pad.r += section * (bodyRight.process(pad.r) - pad.r);
+        const auto wide = chorus.process(pad);
+        // The chorus loses a little where its taps meet the direct sound;
+        // measured on chords in Elderstrings: 1.9 dB at full Section.
+        const float makeUp = 1.0f + 0.25f * section;
+        return { makeUp * (pad.l + 0.8f * section * (wide.l - pad.l)),
+                 makeUp * (pad.r + 0.8f * section * (wide.r - pad.r)) };
     }
 
 private:
     static constexpr int numBands = EnsembleTuning::numBands;
     static constexpr int controlInterval = 16; // samples between level / pitch updates
+    static constexpr int numVoices = 3;        // players per note at full Section
 
     struct Channel
     {
@@ -144,6 +205,13 @@ private:
         float swell[numBands]; // level target after the attack
         float peak; // input level for the compression
         int counter;
+
+        // Section: what the players actually play, the two extra players'
+        // oscillators, vibrato phases and depth, and slow drift in cents.
+        float play[numVoices][numBands], extraPhase[2][numBands];
+        float vibrato[numVoices][numBands], vibratoDepth[numBands], drift[2][numBands];
+        float sideA, sideB; // the extra players' output of the last tick
+        dsp::Random random { 0x5EC7105u };
 
         void reset(const float* centre) noexcept
         {
@@ -158,11 +226,29 @@ private:
             }
             peak = 0.0f;
             counter = 0;
+            for (int b = 0; b < numBands; ++b)
+            {
+                for (int v = 0; v < numVoices; ++v)
+                {
+                    play[v][b] = centre[b];
+                    const float p = 0.381966f * static_cast<float>(b + 17 * v);
+                    vibrato[v][b] = p - std::floor(p);
+                }
+                for (int v = 0; v < 2; ++v)
+                {
+                    const float p = 0.7548777f * static_cast<float>(b + 29 * v + 1);
+                    extraPhase[v][b] = p - std::floor(p);
+                    drift[v][b] = 0.0f;
+                }
+                vibratoDepth[b] = 0.0f;
+            }
+            sideA = sideB = 0.0f;
+            random = dsp::Random(0x5EC7105u);
         }
     };
 
     // Plain loops over arrays, so the compiler can vectorise them.
-    float tick(Channel& c, float x) noexcept
+    float tick(Channel& c, float x, bool players) noexcept
     {
         for (int b = 0; b < numBands; ++b)
         {
@@ -186,13 +272,15 @@ private:
         {
             c.counter = controlInterval;
             update(c);
+            if (players)
+                updatePlayers(c);
         }
 
         float out[numBands];
         for (int b = 0; b < numBands; ++b)
         {
             c.level[b] += c.levelStep[b];
-            const float dt = c.step[b];
+            const float dt = players ? c.play[0][b] : c.step[b];
             float p = c.phase[b] + dt;
             p = p >= 1.0f ? p - 1.0f : p;
             c.phase[b] = p;
@@ -207,7 +295,57 @@ private:
         float y = 0.0f;
         for (float v : out)
             y += v;
+
+        if (players)
+        {
+            float extra[2][numBands];
+            for (int v = 0; v < 2; ++v)
+                for (int b = 0; b < numBands; ++b)
+                {
+                    const float dt = c.play[v + 1][b];
+                    float p = c.extraPhase[v][b] + dt;
+                    p = p >= 1.0f ? p - 1.0f : p;
+                    c.extraPhase[v][b] = p;
+                    const float after  = std::max(0.0f, 1.0f - p / dt);
+                    const float before = std::max(0.0f, 1.0f - (1.0f - p) / dt);
+                    extra[v][b] = c.level[b] * (2.0f * p - 1.0f + after * after - before * before);
+                }
+            c.sideA = c.sideB = 0.0f;
+            for (int b = 0; b < numBands; ++b)
+            {
+                c.sideA += extra[0][b];
+                c.sideB += extra[1][b];
+            }
+        }
         return y;
+    }
+
+    // Section: pitch of every player, at the control rate.
+    void updatePlayers(Channel& c) noexcept
+    {
+        constexpr float centsToRatio = 0.00057779f;
+        const float depth = section * maxVibratoCents, spread = section * spreadCents;
+        for (int b = 0; b < numBands; ++b)
+        {
+            // Players start a note plain and lean into the vibrato after it
+            // has sounded a moment; a silent band starts over.
+            c.vibratoDepth[b] = c.swell[b] > 0.0f ? c.vibratoDepth[b] + vibratoRise * (1.0f - c.vibratoDepth[b]) : 0.0f;
+            const float vib = depth * c.vibratoDepth[b];
+            for (int v = 0; v < numVoices; ++v)
+            {
+                float ph = c.vibrato[v][b] + vibratoStep[v][b];
+                ph = ph >= 1.0f ? ph - 1.0f : ph;
+                c.vibrato[v][b] = ph;
+            }
+            c.play[0][b] = c.step[b] * (1.0f + vib * centsToRatio * std::sin(dsp::twoPi * c.vibrato[0][b]));
+            for (int v = 0; v < 2; ++v)
+            {
+                float& d = c.drift[v][b];
+                d = d * driftLeak + section * driftCents * driftStep * c.random.nextBipolar();
+                const float cents = (v == 0 ? -spread : spread) + d + vib * std::sin(dsp::twoPi * c.vibrato[v + 1][b]);
+                c.play[v + 1][b] = c.step[b] * (1.0f + cents * centsToRatio);
+            }
+        }
     }
 
     // Level and frequency of every band, for its oscillator.
@@ -258,8 +396,16 @@ private:
     float smoothing = 1.0f, peakAttack = 1.0f, peakRelease = 1.0f;
     float sampleRate = 44100.0f, attackMs = 0.0f, attack = 1.0f;
 
+    // Section: vibrato up to +-14 cents, the extra players 7 cents flat and
+    // sharp, plus a slow drift of a few cents.
+    static constexpr float maxVibratoCents = 14.0f, spreadCents = 7.0f, driftCents = 9.0f;
+    float section = 0.0f, vibratoRise = 1.0f, driftStep = 0.0f, driftLeak = 1.0f;
+    float vibratoStep[numVoices][numBands] {};
+
     Channel left {}, right {};
     dsp::Svf lowpassLeft, lowpassRight;
+    Body bodyLeft, bodyRight;
+    Chorus chorus;
     bool rightRunning = false;
     bool idle = true;
 };

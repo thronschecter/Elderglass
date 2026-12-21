@@ -45,8 +45,9 @@ button, select { font: inherit; color: inherit; }
 .topbar__controls {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 18px;
 }
+#midiLearnButton { white-space: nowrap; }
 
 .brand h1 {
     margin: 0;
@@ -63,6 +64,72 @@ button, select { font: inherit; color: inherit; }
     font-size: 11px;
     letter-spacing: 0.2em;
     text-transform: uppercase;
+}
+
+/* ---------- preset menu ---------- */
+.presets {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.preset-select {
+    width: 175px;
+    font-size: 13px;
+    color: var(--gold);
+}
+.preset-select optgroup { color: var(--ink-dim); font-style: normal; }
+.preset-select option { color: var(--ink); }
+.preset-step {
+    width: 24px;
+    height: 28px;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(236, 228, 207, 0.2);
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.preset-step:hover { color: var(--gold); border-color: var(--gold-dim); }
+
+/* ---------- control strip in the top bar ---------- */
+.strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+}
+
+.strip__group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+
+/* Small divider: the group's name between two hairlines. */
+.strip__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+.strip__title::before,
+.strip__title::after {
+    content: "";
+    flex: 1;
+    min-width: 14px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold-dim));
+}
+.strip__title::after { background: linear-gradient(90deg, var(--gold-dim), transparent); }
+
+.strip__knobs {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
 }
 
 /* ---------- rack ---------- */

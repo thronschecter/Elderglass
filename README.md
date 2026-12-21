@@ -11,7 +11,8 @@ The two pedals can be routed **Reverse → Granular**, **Granular → Reverse**,
 in **Parallel**. In parallel, each pedal sits in its own channel path, and
 **Swap** moves the pedals between the left and right paths.
 
-The series routings can run in **Mono** (like the hardware) or **Stereo**:
+The series routings can run in **Mono** (like the hardware) or **Stereo** (the
+default, also in every preset):
 - Reverse pedal: a left and a right engine, the right one a decorrelated twin
   (slightly longer delays, different reverb taps and modulation phases).
 - Granular pedal: one engine whose grains are placed semi-randomly across the
@@ -29,9 +30,21 @@ pedal's Mix sets how much of it you hear. As on the Cloudburst, your original pl
 back in that wet path as you turn up (-12 dB at 100 %); the dry signal is never
 touched. Its **Attack** knob (next to it) sets how slowly the pad swells in;
 at 12 o'clock (70 ms) the bare pad comes in like the pedal's out of its
-reverb, fully left (the default) as fast as it can.
+reverb, fully left (the default) as fast as it can. **Section** turns the
+sawtooths into a string section, as in Elderstrings: towards 100 % two more
+players per note join with vibrato and their own slight drift, with body
+resonances and a chorus; the pad turns stereo in series. 0 % (the default) is
+exactly the pedal. It tends to suit piano at 100 % and guitar at 0 %.
 Measurements and remaining differences:
 [Measurements/CloudburstEnsemble](Measurements/CloudburstEnsemble/PLAN.md).
+
+**Presets** (menu in the top bar, arrows step through it): Init plus 40
+factory presets in four groups: Bright, Bright + Ensemble, Dark and
+Dark + Ensemble. A preset sets every control except the face plates, the
+freeze look, Glass and held Dive/Rise; MIDI mappings stay. Their output levels
+are trimmed to within about a decibel of the dry signal on piano and guitar.
+They live in [Presets/Factory.json](Presets/Factory.json) (values in parameter
+units; anything left out loads its default) and are built into the plugin.
 
 **Glass** (freeze; the footswitch below "tap · hold both") holds the granular pedal,
 the reverse pedal or both (the toggle below it) as an endless pad and fades
@@ -66,10 +79,12 @@ Source/
   PluginEditor.*           WebView editor; one relay per parameter, named by ID
   Parameters.*             Parameter layout (prefix rev_ / gran_), tap tempo
   MidiLearn.*              MIDI CC control and MIDI learn
+  Presets.*                Factory presets: reads Presets/Factory.json, loads one
   DSP/
     PedalCore.h            Shared pedal shell: mix, bypass/trails, mod,
                            program fades, Dive/Rise clock, freeze
     Ensemble.h             Ensemble: string-machine pad (48 semitone bands)
+    Section.h              Ensemble's string section: body resonances, chorus
     FreezeStage.h          Freeze: holds the wet sound as a seamless pad
     ClockedResampler.h     Runs a pedal on its own clock (Dive/Rise)
     PedalModel.h           Model interface + analog feedback path
@@ -79,6 +94,7 @@ Source/
     ReverseModel.h         Reverse pedal programs
     FdnReverb.h            8-line modulated FDN reverb
     PitchShifter.h         Two-head pitch shifter (octaves, intervals)
+Presets/Factory.json       Factory presets, embedded into the binary
 Tests/DspTest.cpp          Offline DSP checks (stability, latency, transparency)
 UI/                        HTML/CSS/JS, embedded into the binary
 Resources/icon.png         App icon (drawn by Tools/make_icon.py)

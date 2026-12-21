@@ -12,14 +12,39 @@
             <h1>Elderglass</h1>
             <span class="maker">Barking Noise Studios</span>
         </div>
+        <!-- Factory presets, grouped by category (Presets/Factory.json). -->
+        <div class="presets">
+            <button type="button" class="preset-step" id="presetPrev" aria-label="Previous preset">&lsaquo;</button>
+            <select class="preset-select" id="presetSelect" aria-label="Preset"></select>
+            <button type="button" class="preset-step" id="presetNext" aria-label="Next preset">&rsaquo;</button>
+        </div>
         <div class="topbar__controls">
             <span class="midi-hint" id="midiHint">Click a control, then move a MIDI controller. Right-click clears.</span>
             <button type="button" class="pill" id="midiLearnButton">MIDI Learn</button>
-            <div class="knob knob--small" data-param="ensemble" data-label="Ensemble"></div>
-            <div class="knob knob--small" data-param="ensembleAttack" data-label="Attack"></div>
-            <div class="knob knob--small" data-param="duckSens" data-label="Sens"></div>
-            <div class="knob knob--small" data-param="duck" data-label="Duck"></div>
-            <div class="knob knob--small" data-param="output" data-label="Output"></div>
+            <!-- Global controls, in small labelled groups. -->
+            <div class="strip">
+                <div class="strip__group">
+                    <span class="strip__title">Ensemble</span>
+                    <div class="strip__knobs">
+                        <div class="knob knob--small" data-param="ensemble" data-label="Amount"></div>
+                        <div class="knob knob--small" data-param="ensembleAttack" data-label="Attack"></div>
+                        <div class="knob knob--small" data-param="ensembleSection" data-label="Section"></div>
+                    </div>
+                </div>
+                <div class="strip__group">
+                    <span class="strip__title">Ducking</span>
+                    <div class="strip__knobs">
+                        <div class="knob knob--small" data-param="duckSens" data-label="Sens"></div>
+                        <div class="knob knob--small" data-param="duck" data-label="Duck"></div>
+                    </div>
+                </div>
+                <div class="strip__group">
+                    <span class="strip__title">Output</span>
+                    <div class="strip__knobs">
+                        <div class="knob knob--small" data-param="output" data-label="Level"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </header>
 

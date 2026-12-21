@@ -106,6 +106,7 @@ juce_add_binary_data(ElderglassUIResources
         UI/art-data.js
         UI/glass.js
         UI/frost.js
+        Presets/Factory.json
         "${juce_js_dir}/index.js"
         "${juce_js_dir}/check_native_interop.js"
 )
@@ -120,6 +121,8 @@ target_sources(Elderglass PRIVATE
     Source/Parameters.h
     Source/MidiLearn.cpp
     Source/MidiLearn.h
+    Source/Presets.cpp
+    Source/Presets.h
     Source/DSP/DspUtils.h
     Source/DSP/ClockedResampler.h
     Source/DSP/DelayStage.h
